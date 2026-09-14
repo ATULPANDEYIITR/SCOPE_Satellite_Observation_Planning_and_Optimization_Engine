@@ -1,0 +1,1 @@
+# SCOPE_Satellite_Observation_Planning_and_Optimization_Engine
