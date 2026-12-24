@@ -1,5 +1,7 @@
 # SCOPE | Satellite Observation Planning and Optimization Engine
 
+**Version 1.1.0**
+
 SCOPE is a deterministic, bounded satellite observation scheduler. It converts supplied satellite opportunity windows and observation requests into a resource-feasible mission plan. The repository includes a Python command-line application, a C++17 scheduling library and demo, a JSON Schema, a sample mission, automated tests, and a container image definition.
 
 > **Scope boundary:** SCOPE schedules visibility/opportunity windows that are already available. It does not propagate orbits, calculate ephemerides, predict access windows, model attitude dynamics, or connect to a spacecraft. Supply windows from a separately validated orbit/mission analysis system. SCOPE is a planning aid and is not flight-certified software.

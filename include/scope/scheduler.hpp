@@ -12,6 +12,8 @@ struct Satellite {
     double maxSlewDeg = -1.0;
     std::int64_t turnaroundSeconds = 0;
     std::size_t maxObservations = 0;
+    std::int64_t maxObservationSeconds = 0;
+    double maxEnergyUnits = -1.0;
 };
 
 struct Opportunity {
@@ -22,6 +24,7 @@ struct Opportunity {
     double cloudCover = 0.0;
     double slewDeg = 0.0;
     double quality = 1.0;
+    double energyUnits = 1.0;
 };
 
 struct ObservationRequest {
@@ -33,6 +36,7 @@ struct ObservationRequest {
     double maxCloudCover = 1.0;
     std::int64_t minRevisitSeconds = 0;
     std::vector<Opportunity> opportunities;
+    bool mandatory = false;
 };
 
 struct ScheduledObservation {
@@ -42,6 +46,8 @@ struct ScheduledObservation {
     std::int64_t startSeconds = 0;
     std::int64_t endSeconds = 0;
     double utilityScore = 0.0;
+    double energyUnits = 1.0;
+    bool mandatory = false;
 };
 
 struct PlannerOptions {
@@ -54,6 +60,7 @@ struct PlanResult {
     double objectiveScore = 0.0;
     std::size_t searchNodes = 0;
     bool optimalityProven = true;
+    bool mandatorySatisfied = true;
 };
 
 class ObservationPlanner {

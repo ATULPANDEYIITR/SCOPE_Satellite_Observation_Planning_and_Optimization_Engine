@@ -30,7 +30,7 @@ def _write_json_atomic(path: Path, document: Any) -> None:
     try:
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, prefix=f".{path.name}.", suffix=".tmp", delete=False) as stream:
             temporary_name = stream.name
-            json.dump(document, stream, indent=2, sort_keys=True)
+            json.dump(document, stream, indent=2, sort_keys=True, allow_nan=False)
             stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
@@ -65,7 +65,12 @@ def _render_table(result: dict[str, Any]) -> str:
         for item in result["unplanned"]:
             lines.append(f"  {item['request_id']} ({item['target_id']}): {item['reason']}")
     if result["status"] != "optimal":
-        lines.extend(["", "WARNING: Search budget reached; the schedule is feasible but optimality is not proven."])
+        if result["status"] == "feasible":
+            lines.extend(["", "WARNING: Search budget reached; the schedule is feasible but optimality is not proven."])
+        elif result["status"] == "unknown":
+            lines.extend(["", "ERROR: Search budget ended before a mandatory-compliant schedule was found."])
+        elif result["status"] == "infeasible":
+            lines.extend(["", "ERROR: No schedule can satisfy every mandatory observation under the supplied constraints."])
     return "\n".join(lines)
 
 
@@ -75,6 +80,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Plan satellite observations from validated, precomputed opportunity windows.",
         epilog="SCOPE does not propagate orbits. Supply visibility/opportunity windows from a trusted upstream source.",
     )
+    parser.add_argument("--version", action="version", version="SCOPE Satellite Planner 1.1.0")
     subparsers = parser.add_subparsers(dest="command", required=True)
     plan = subparsers.add_parser("plan", help="optimize a mission JSON file")
     plan.add_argument("mission", type=Path, help="path to mission JSON")
@@ -115,9 +121,13 @@ def main(argv: list[str] | None = None) -> int:
             _write_json_atomic(args.output, result)
         if not args.quiet or not args.output:
             if args.format == "json":
-                print(json.dumps(result, indent=2, sort_keys=True))
+                print(json.dumps(result, indent=2, sort_keys=True, allow_nan=False))
             else:
                 print(_render_table(result))
+        if result["status"] == "infeasible":
+            return 3
+        if result["status"] == "unknown":
+            return 4
         return 0
     except (MissionValidationError, OSError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)

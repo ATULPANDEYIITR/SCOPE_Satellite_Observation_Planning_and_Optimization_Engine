@@ -217,7 +217,7 @@ class ObservationPlanner:
         }
         return {
             "engine": "SCOPE",
-            "engine_version": "1.0.0",
+            "engine_version": "1.1.0",
             "status": "feasible" if truncated else "optimal",
             "horizon": {"start": _time_text(mission.start), "end": _time_text(mission.end)},
             "summary": {
@@ -226,13 +226,18 @@ class ObservationPlanner:
                 "requests_unplanned": len(unplanned),
                 "total_scheduled_seconds": total_seconds,
                 "horizon_utilization_ratio": round(total_seconds / horizon_seconds, 6) if horizon_seconds else 0.0,
-                "objective_score": round(best_score, 6),
+                "objective_score": round(max(0.0, best_score), 6),
+                "eligible_opportunity_windows": sum(len(items) for items in candidates.values()),
+                "requests_with_eligible_windows": sum(bool(items) for items in candidates.values()),
+                "requests_without_eligible_windows": sum(not items for items in candidates.values()),
             },
             "solver": {
                 "algorithm": "bounded_ordering_branch_and_bound",
                 "optimality_proven": not truncated,
                 "search_nodes": nodes,
                 "max_search_nodes": limit,
+                "budget_exhausted": truncated,
+                "search_budget_utilization_ratio": round(nodes / limit, 6),
             },
             "satellite_utilization": utilization,
             "schedule": scheduled_rows,

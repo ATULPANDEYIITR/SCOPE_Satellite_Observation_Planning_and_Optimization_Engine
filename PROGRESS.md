@@ -22,6 +22,11 @@ Updated: 2026-12-24
 - Sample mission: 4 of 4 requests scheduled; local tested planner reported an optimal result after 113 search nodes.
 - Secret scan was a manual source/config review; a dedicated secret-scanning binary was not available.
 
+- Added mandatory request hard constraints with `optimal`, `feasible`, `infeasible`, and `unknown` outcomes.
+- Added cumulative per-satellite observation-time and energy budgets, per-opportunity energy usage, and remaining-budget diagnostics.
+- Extended Python/C++ models, JSON Schema, CLI exit codes, examples, documentation, and regression tests for the advanced controls.
+- Bumped the software version to 1.1.0.
+
 ## Current remote state
 
 - Core implementation pushed to `main` using fast-forward Git Data API updates.

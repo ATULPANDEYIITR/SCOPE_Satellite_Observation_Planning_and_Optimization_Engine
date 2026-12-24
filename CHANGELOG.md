@@ -2,6 +2,13 @@
 
 All notable changes are documented here.
 
+## 1.1.0 - 2026-12-24
+
+- Added mandatory observation requests with explicit infeasible and unknown solver outcomes.
+- Added cumulative per-satellite observation-time and energy budgets.
+- Added per-opportunity energy costs and remaining-budget diagnostics.
+- Added deterministic schedule tie-breaking and distinct CLI exit codes for mandatory feasibility.
+
 ## Unreleased
 
 - Replaced initialization-only Python/C++ programs with a satellite observation scheduling engine.

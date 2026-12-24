@@ -2,15 +2,15 @@
   "horizon": {"start": "2026-12-24T00:00:00Z", "end": "2026-12-24T06:00:00Z"},
   "max_search_nodes": 100000,
   "satellites": [
-    {"id": "SCOPE-LEO-01", "max_slew_deg": 35, "turnaround_seconds": 45, "max_observations": 3},
-    {"id": "SCOPE-LEO-02", "max_slew_deg": 45, "turnaround_seconds": 30, "max_observations": 3}
+    {"id": "SCOPE-LEO-01", "max_slew_deg": 35, "turnaround_seconds": 45, "max_observations": 3, "max_observation_seconds": 7200, "max_energy_units": 5.0},
+    {"id": "SCOPE-LEO-02", "max_slew_deg": 45, "turnaround_seconds": 30, "max_observations": 3, "max_observation_seconds": 7200, "max_energy_units": 5.0}
   ],
   "requests": [
-    {"id": "REQ-001", "target_id": "TARGET-DELTA", "priority": 5, "duration_seconds": 180,
+    {"id": "REQ-001", "target_id": "TARGET-DELTA", "priority": 5, "mandatory": true, "duration_seconds": 180,
      "min_elevation_deg": 20, "max_cloud_cover": 0.4, "min_revisit_seconds": 900,
      "opportunities": [
-       {"satellite_id": "SCOPE-LEO-01", "start": "2026-12-24T00:20:00Z", "end": "2026-12-24T00:32:00Z", "elevation_deg": 62, "cloud_cover": 0.1, "slew_deg": 8, "quality": 0.96},
-       {"satellite_id": "SCOPE-LEO-02", "start": "2026-12-24T01:10:00Z", "end": "2026-12-24T01:25:00Z", "elevation_deg": 48, "cloud_cover": 0.2, "slew_deg": 5, "quality": 0.88}]},
+       {"satellite_id": "SCOPE-LEO-01", "start": "2026-12-24T00:20:00Z", "end": "2026-12-24T00:32:00Z", "elevation_deg": 62, "cloud_cover": 0.1, "slew_deg": 8, "quality": 0.96, "energy_units": 1.2},
+       {"satellite_id": "SCOPE-LEO-02", "start": "2026-12-24T01:10:00Z", "end": "2026-12-24T01:25:00Z", "elevation_deg": 48, "cloud_cover": 0.2, "slew_deg": 5, "quality": 0.88, "energy_units": 0.9}]},
     {"id": "REQ-002", "target_id": "TARGET-ECHO", "priority": 4, "duration_seconds": 240,
      "min_elevation_deg": 15, "max_cloud_cover": 0.6,
      "opportunities": [

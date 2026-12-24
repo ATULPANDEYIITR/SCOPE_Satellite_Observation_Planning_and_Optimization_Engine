@@ -80,6 +80,8 @@ class Satellite:
     max_slew_deg: float | None
     turnaround_seconds: int
     max_observations: int | None
+    max_observation_seconds: int | None
+    max_energy_units: float | None
 
 
 @dataclass(frozen=True)
@@ -91,6 +93,7 @@ class Opportunity:
     cloud_cover: float
     slew_deg: float
     quality: float
+    energy_units: float
 
 
 @dataclass(frozen=True)
@@ -102,6 +105,7 @@ class ObservationRequest:
     min_elevation_deg: float
     max_cloud_cover: float
     min_revisit_seconds: int
+    mandatory: bool
     opportunities: tuple[Opportunity, ...]
 
 
@@ -135,19 +139,26 @@ def load_mission(payload: Any, max_search_nodes: int | None = None) -> Mission:
     for index, item in enumerate(satellites_raw):
         path = f"satellites[{index}]"
         data = _mapping(item, path)
-        _only_keys(data, {"id", "max_slew_deg", "turnaround_seconds", "max_observations"}, path)
+        _only_keys(data, {"id", "max_slew_deg", "turnaround_seconds", "max_observations",
+                          "max_observation_seconds", "max_energy_units"}, path)
         satellite_id = _string(data.get("id"), f"{path}.id")
         if satellite_id in satellite_ids:
             raise MissionValidationError(f"duplicate satellite id: {satellite_id}")
         satellite_ids.add(satellite_id)
         max_slew = _number(data["max_slew_deg"], f"{path}.max_slew_deg", 0, 180) if "max_slew_deg" in data else None
         max_observations = _integer(data["max_observations"], f"{path}.max_observations", 1) if "max_observations" in data else None
+        max_observation_seconds = (_integer(data["max_observation_seconds"], f"{path}.max_observation_seconds", 1, 400_000_000_000)
+                                   if "max_observation_seconds" in data else None)
+        max_energy_units = (_number(data["max_energy_units"], f"{path}.max_energy_units", 0.000001, 1_000_000_000)
+                            if "max_energy_units" in data else None)
         turnaround = _integer(data.get("turnaround_seconds", 0), f"{path}.turnaround_seconds", 0, 400_000_000_000)
         satellites.append(Satellite(
             id=satellite_id,
             max_slew_deg=max_slew,
             turnaround_seconds=turnaround,
             max_observations=max_observations,
+            max_observation_seconds=max_observation_seconds,
+            max_energy_units=max_energy_units,
         ))
 
     requests_raw = _list(root.get("requests"), "requests")
@@ -159,7 +170,7 @@ def load_mission(payload: Any, max_search_nodes: int | None = None) -> Mission:
         path = f"requests[{index}]"
         data = _mapping(item, path)
         _only_keys(data, {"id", "target_id", "priority", "duration_seconds", "min_elevation_deg",
-                          "max_cloud_cover", "min_revisit_seconds", "opportunities"}, path)
+                          "max_cloud_cover", "min_revisit_seconds", "mandatory", "opportunities"}, path)
         request_id = _string(data.get("id"), f"{path}.id")
         if request_id in request_ids:
             raise MissionValidationError(f"duplicate request id: {request_id}")
@@ -170,6 +181,9 @@ def load_mission(payload: Any, max_search_nodes: int | None = None) -> Mission:
         min_elevation = _number(data.get("min_elevation_deg", 0), f"{path}.min_elevation_deg", 0, 90)
         max_cloud = _number(data.get("max_cloud_cover", 1), f"{path}.max_cloud_cover", 0, 1)
         revisit = _integer(data.get("min_revisit_seconds", 0), f"{path}.min_revisit_seconds", 0, 400_000_000_000)
+        mandatory = data.get("mandatory", False)
+        if not isinstance(mandatory, bool):
+            raise MissionValidationError(f"{path}.mandatory must be a boolean")
         opportunities_raw = _list(data.get("opportunities"), f"{path}.opportunities")
         if len(opportunities_raw) > 200:
             raise MissionValidationError(f"{path}.opportunities cannot contain more than 200 entries")
@@ -177,7 +191,7 @@ def load_mission(payload: Any, max_search_nodes: int | None = None) -> Mission:
         for op_index, raw_op in enumerate(opportunities_raw):
             op_path = f"{path}.opportunities[{op_index}]"
             op = _mapping(raw_op, op_path)
-            _only_keys(op, {"satellite_id", "start", "end", "elevation_deg", "cloud_cover", "slew_deg", "quality"}, op_path)
+            _only_keys(op, {"satellite_id", "start", "end", "elevation_deg", "cloud_cover", "slew_deg", "quality", "energy_units"}, op_path)
             satellite_id = _string(op.get("satellite_id"), f"{op_path}.satellite_id")
             if satellite_id not in satellite_ids:
                 raise MissionValidationError(f"{op_path}.satellite_id references unknown satellite {satellite_id!r}")
@@ -193,6 +207,7 @@ def load_mission(payload: Any, max_search_nodes: int | None = None) -> Mission:
                 cloud_cover=_number(op.get("cloud_cover", 0), f"{op_path}.cloud_cover", 0, 1),
                 slew_deg=_number(op.get("slew_deg", 0), f"{op_path}.slew_deg", 0, 180),
                 quality=_number(op.get("quality", 1), f"{op_path}.quality", 0, 1),
+                energy_units=_number(op.get("energy_units", 1), f"{op_path}.energy_units", 0, 1_000_000_000),
             ))
         requests.append(ObservationRequest(
             id=request_id,
@@ -202,6 +217,7 @@ def load_mission(payload: Any, max_search_nodes: int | None = None) -> Mission:
             min_elevation_deg=min_elevation,
             max_cloud_cover=max_cloud,
             min_revisit_seconds=revisit,
+            mandatory=mandatory,
             opportunities=tuple(opportunities),
         ))
 

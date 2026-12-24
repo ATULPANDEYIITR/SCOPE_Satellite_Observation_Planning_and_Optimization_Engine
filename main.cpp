@@ -48,7 +48,7 @@ int main(int argc, char* argv[]) {
         return 0;
     }
     if (command == "--version") {
-        std::cout << "SCOPE native scheduler 1.0.0\n";
+        std::cout << "SCOPE native scheduler 1.1.0\n";
         return 0;
     }
     if (command == "--demo") return runDemo();

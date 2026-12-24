@@ -13,7 +13,7 @@
 namespace scope {
 namespace {
 struct Candidate { std::size_t request, opportunity, satellite; double score; };
-struct Slot { std::size_t request, satellite; std::int64_t start, end; double score; };
+struct Slot { std::size_t request, satellite, opportunity; std::int64_t start, end; double score; };
 
 bool within(double x, double lo, double hi) {
     return std::isfinite(x) && x >= lo && x <= hi;
@@ -43,7 +43,10 @@ PlanResult ObservationPlanner::plan(std::int64_t horizonStart, std::int64_t hori
         if (s.id.empty() || !satIndex.emplace(s.id, i).second)
             throw std::invalid_argument("satellite identifiers must be non-empty and unique");
         if (!std::isfinite(s.maxSlewDeg) || (s.maxSlewDeg >= 0 && !within(s.maxSlewDeg, 0, 180))
-            || s.turnaroundSeconds < 0 || s.turnaroundSeconds > limit)
+            || s.turnaroundSeconds < 0 || s.turnaroundSeconds > limit
+            || s.maxObservationSeconds < 0 || s.maxObservationSeconds > limit
+            || !std::isfinite(s.maxEnergyUnits) || s.maxEnergyUnits < -1.0
+            || (s.maxEnergyUnits >= 0 && s.maxEnergyUnits > 1000000000.0))
             throw std::invalid_argument("invalid satellite constraints");
     }
 
@@ -63,7 +66,8 @@ PlanResult ObservationPlanner::plan(std::int64_t horizonStart, std::int64_t hori
             if (it == satIndex.end()) throw std::invalid_argument("opportunity references unknown satellite");
             if (o.startSeconds < horizonStart || o.endSeconds > horizonEnd || o.endSeconds <= o.startSeconds
                 || !within(o.elevationDeg, 0, 90) || !within(o.cloudCover, 0, 1)
-                || !within(o.slewDeg, 0, 180) || !within(o.quality, 0, 1))
+                || !within(o.slewDeg, 0, 180) || !within(o.quality, 0, 1)
+                || !within(o.energyUnits, 0, 1000000000.0))
                 throw std::invalid_argument("invalid opportunity window or metrics");
             const auto& s = satellites[it->second];
             if (o.endSeconds - o.startSeconds < r.durationSeconds || o.elevationDeg < r.minElevationDeg
@@ -91,9 +95,20 @@ PlanResult ObservationPlanner::plan(std::int64_t horizonStart, std::int64_t hori
     });
 
     PlanResult result;
-    double bestScore = -1.0;
+    const auto mandatoryCount = static_cast<std::size_t>(std::count_if(
+        requests.begin(), requests.end(), [](const ObservationRequest& request) { return request.mandatory; }));
+    bool bestValid = mandatoryCount == 0;
+    double bestScore = bestValid ? 0.0 : -1.0;
     std::vector<Slot> current, best;
     bool truncated = false;
+    auto scheduleKey = [&](const std::vector<Slot>& slots) {
+        std::vector<std::tuple<std::int64_t, std::string, std::string>> key;
+        key.reserve(slots.size());
+        for (const auto& slot : slots)
+            key.emplace_back(slot.start, requests[slot.request].id, satellites[slot.satellite].id);
+        std::sort(key.begin(), key.end());
+        return key;
+    };
     auto earliest = [&](const Candidate& c) -> bool {
         const auto& r = requests[c.request];
         const auto& o = r.opportunities[c.opportunity];
@@ -123,8 +138,16 @@ PlanResult ObservationPlanner::plan(std::int64_t horizonStart, std::int64_t hori
             if (truncated) return;
             if (result.searchNodes >= options_.maxSearchNodes) { truncated = true; return; }
             ++result.searchNodes;
-            if (score > bestScore + 1e-9 || (std::abs(score - bestScore) <= 1e-9 && current.size() > best.size())) {
-                bestScore = score; best = current;
+            const auto selectedMandatory = static_cast<std::size_t>(std::count_if(
+                current.begin(), current.end(), [&](const Slot& slot) { return requests[slot.request].mandatory; }));
+            if (selectedMandatory == mandatoryCount) {
+                if (score > bestScore + 1e-9 || (std::abs(score - bestScore) <= 1e-9
+                    && (current.size() > best.size() || (current.size() == best.size()
+                        && scheduleKey(current) < scheduleKey(best))))) {
+                    bestScore = score;
+                    best = current;
+                    bestValid = true;
+                }
             }
             double bound = score;
             for (auto ri : pending) if (!choices[ri].empty()) bound += choices[ri].front().score;
@@ -139,6 +162,16 @@ PlanResult ObservationPlanner::plan(std::int64_t horizonStart, std::int64_t hori
                     const auto count = std::count_if(current.begin(), current.end(),
                         [&](const Slot& x) { return x.satellite == c.satellite; });
                     if (s.maxObservations && static_cast<std::size_t>(count) >= s.maxObservations) continue;
+                    std::int64_t usedSeconds = 0;
+                    double usedEnergy = 0.0;
+                    for (const auto& slot : current) {
+                        if (slot.satellite != c.satellite) continue;
+                        usedSeconds += requests[slot.request].durationSeconds;
+                        usedEnergy += requests[slot.request].opportunities[slot.opportunity].energyUnits;
+                    }
+                    if (s.maxObservationSeconds > 0 && usedSeconds + requests[ri].durationSeconds > s.maxObservationSeconds) continue;
+                    const auto& candidateOpportunity = requests[ri].opportunities[c.opportunity];
+                    if (s.maxEnergyUnits >= 0 && usedEnergy + candidateOpportunity.energyUnits > s.maxEnergyUnits + 1e-9) continue;
                     if (!earliest(c)) continue;
                     const auto& o = requests[ri].opportunities[c.opportunity];
                     std::int64_t start = o.startSeconds;
@@ -158,7 +191,7 @@ PlanResult ObservationPlanner::plan(std::int64_t horizonStart, std::int64_t hori
                     }
                     const auto end = start + requests[ri].durationSeconds;
                     if (end > o.endSeconds) continue;
-                    current.push_back({ri, c.satellite, start, end, c.score});
+                    current.push_back({ri, c.satellite, c.opportunity, start, end, c.score});
                     visit(rest, score + c.score);
                     current.pop_back();
                     if (truncated) return;
@@ -168,6 +201,7 @@ PlanResult ObservationPlanner::plan(std::int64_t horizonStart, std::int64_t hori
     visit(order, 0.0);
     result.objectiveScore = std::max(0.0, bestScore);
     result.optimalityProven = !truncated;
+    result.mandatorySatisfied = bestValid;
     std::sort(best.begin(), best.end(), [&](const Slot& a, const Slot& b) {
         if (a.start != b.start) return a.start < b.start;
         if (satellites[a.satellite].id != satellites[b.satellite].id)
@@ -177,8 +211,10 @@ PlanResult ObservationPlanner::plan(std::int64_t horizonStart, std::int64_t hori
     std::unordered_set<std::size_t> selected;
     for (const auto& x : best) {
         selected.insert(x.request);
+        const auto& chosenOpportunity = requests[x.request].opportunities[x.opportunity];
         result.schedule.push_back({requests[x.request].id, requests[x.request].targetId,
-            satellites[x.satellite].id, x.start, x.end, x.score});
+            satellites[x.satellite].id, x.start, x.end, x.score,
+            chosenOpportunity.energyUnits, requests[x.request].mandatory});
     }
     for (std::size_t i = 0; i < requests.size(); ++i)
         if (!selected.count(i)) result.unplannedRequestIds.push_back(requests[i].id);

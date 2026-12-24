@@ -51,7 +51,9 @@ def test_unknown_satellite_reference_is_rejected():
 
 
 def test_search_budget_is_reported_as_feasible_not_optimal():
-    mission = load_mission(read_sample(), max_search_nodes=1)
+    data = read_sample()
+    data["requests"][0]["mandatory"] = False
+    mission = load_mission(data, max_search_nodes=1)
     result = ObservationPlanner().plan(mission)
     assert result["status"] == "feasible"
     assert result["solver"]["optimality_proven"] is False

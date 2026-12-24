@@ -38,6 +38,29 @@ int main() {
     require(reordered.schedule.size() == 2, "narrow-window request should be schedulable");
     require(reordered.schedule[0].requestId == "NARROW", "narrow window should be scheduled first");
 
+    const std::vector<scope::Satellite> budgetSatellite = {
+        {"SAT-BUDGET", -1.0, 0, 0, 100, 1.5}
+    };
+    const std::vector<scope::ObservationRequest> budgetRequests = {
+        {"BUDGET-A", "A", 5, 60, 0.0, 1.0, 0,
+         {{"SAT-BUDGET", 0, 600, 60.0, 0.0, 0.0, 1.0, 0.75}}},
+        {"BUDGET-B", "B", 4, 60, 0.0, 1.0, 0,
+         {{"SAT-BUDGET", 600, 1200, 60.0, 0.0, 0.0, 1.0, 0.75}}}
+    };
+    const auto budgeted = scope::ObservationPlanner().plan(0, 1800, budgetSatellite, budgetRequests);
+    require(budgeted.schedule.size() == 1, "cumulative observation-time budget must be enforced");
+    require(budgeted.schedule[0].energyUnits == 0.75, "scheduled energy cost must be preserved");
+
+    auto requiredA = budgetRequests[0];
+    auto requiredB = budgetRequests[1];
+    requiredA.mandatory = true;
+    requiredB.mandatory = true;
+    const auto infeasible = scope::ObservationPlanner().plan(
+        0, 1800, budgetSatellite, {requiredA, requiredB});
+    require(!infeasible.mandatorySatisfied, "infeasible mandatory requests must be reported");
+    require(infeasible.optimalityProven && infeasible.schedule.empty(),
+            "infeasibility must be proven, not reported as a partial successful plan");
+
     bool rejected = false;
     try { (void)scope::ObservationPlanner().plan(10, 10, satellites, requests); }
     catch (const std::invalid_argument&) { rejected = true; }
@@ -48,6 +71,7 @@ int main() {
             "node limit must return a non-optimality-proven result");
 
     const auto empty = scope::ObservationPlanner().plan(0, 100, satellites, {});
-    require(empty.schedule.empty() && empty.optimalityProven, "empty mission should be optimal");
+    require(empty.schedule.empty() && empty.optimalityProven && empty.mandatorySatisfied,
+            "empty mission should be optimal and satisfy mandatory constraints");
     return 0;
 }

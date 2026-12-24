@@ -45,3 +45,31 @@ def test_invalid_json_has_clear_error(tmp_path):
     result = run_cli("validate", str(invalid))
     assert result.returncode == 2
     assert "invalid JSON" in result.stderr
+
+
+def test_version_flag():
+    result = run_cli("--version")
+    assert result.returncode == 0
+    assert "1.1.0" in result.stdout
+
+
+def test_infeasible_mandatory_mission_returns_distinct_exit_code(tmp_path):
+    payload = {
+        "horizon": {"start": "2026-12-24T00:00:00Z", "end": "2026-12-24T00:05:00Z"},
+        "satellites": [{"id": "SAT"}],
+        "requests": [
+            {"id": "A", "target_id": "A", "priority": 1, "mandatory": True,
+             "duration_seconds": 300,
+             "opportunities": [{"satellite_id": "SAT", "start": "2026-12-24T00:00:00Z",
+                                "end": "2026-12-24T00:05:00Z", "elevation_deg": 40}]},
+            {"id": "B", "target_id": "B", "priority": 5, "mandatory": True,
+             "duration_seconds": 300,
+             "opportunities": [{"satellite_id": "SAT", "start": "2026-12-24T00:00:00Z",
+                                "end": "2026-12-24T00:05:00Z", "elevation_deg": 40}]}
+        ]
+    }
+    mission = tmp_path / "mandatory.json"
+    mission.write_text(json.dumps(payload), encoding="utf-8")
+    result = run_cli("plan", str(mission), "--format", "json")
+    assert result.returncode == 3
+    assert json.loads(result.stdout)["status"] == "infeasible"

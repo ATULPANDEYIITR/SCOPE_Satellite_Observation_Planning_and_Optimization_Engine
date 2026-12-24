@@ -24,7 +24,9 @@
           "id": {"type": "string", "minLength": 1},
           "max_slew_deg": {"type": "number", "minimum": 0, "maximum": 180},
           "turnaround_seconds": {"type": "integer", "minimum": 0, "maximum": 400000000000},
-          "max_observations": {"type": "integer", "minimum": 1}
+          "max_observations": {"type": "integer", "minimum": 1},
+          "max_observation_seconds": {"type": "integer", "minimum": 1, "maximum": 400000000000},
+          "max_energy_units": {"type": "number", "minimum": 0.000001, "maximum": 1000000000}
         }
       }
     },
@@ -41,6 +43,7 @@
           "min_elevation_deg": {"type": "number", "minimum": 0, "maximum": 90},
           "max_cloud_cover": {"type": "number", "minimum": 0, "maximum": 1},
           "min_revisit_seconds": {"type": "integer", "minimum": 0, "maximum": 400000000000},
+          "mandatory": {"type": "boolean", "default": false},
           "opportunities": {
             "type": "array", "maxItems": 200,
             "items": {
@@ -53,7 +56,8 @@
                 "elevation_deg": {"type": "number", "minimum": 0, "maximum": 90},
                 "cloud_cover": {"type": "number", "minimum": 0, "maximum": 1},
                 "slew_deg": {"type": "number", "minimum": 0, "maximum": 180},
-                "quality": {"type": "number", "minimum": 0, "maximum": 1}
+                "quality": {"type": "number", "minimum": 0, "maximum": 1},
+                "energy_units": {"type": "number", "minimum": 0, "maximum": 1000000000, "default": 1}
               }
             }
           }

@@ -37,3 +37,19 @@ Timestamps must be ISO 8601 and carry an explicit timezone (prefer UTC `Z`). The
 ## Validation boundaries
 
 The input validator also ensures all opportunity satellite IDs exist, rejects unknown object properties and duplicate IDs, and validates metric types without accepting booleans as numbers. It does not establish the physical truth of an opportunity window; upstream provenance remains the operator's responsibility.
+
+
+## Advanced mission controls
+
+- `mandatory`: optional boolean on a request, default `false`. Every mandatory request must be scheduled for a successful plan. If no complete schedule exists and the search completes, status is `infeasible`; if the search budget ends before finding a mandatory-compliant schedule, status is `unknown`.
+- `max_observation_seconds`: optional cumulative imaging-time budget per satellite across the planning horizon.
+- `max_energy_units`: optional cumulative energy budget per satellite. It must be positive when supplied.
+- `energy_units`: optional per-opportunity energy cost, default `1`. A satellite energy budget is enforced against the sum of selected opportunity costs.
+
+The solver distinguishes four outcomes:
+- `optimal`: all mandatory requests are scheduled and the search proves the best objective for the input model.
+- `feasible`: all mandatory requests are scheduled, but the configured search budget was exhausted before optimality was proven.
+- `infeasible`: the search completed and no schedule satisfied every mandatory request.
+- `unknown`: the search budget was exhausted before a mandatory-compliant schedule was found.
+
+CLI exit codes are `0` for optimal/feasible results, `3` for proven mandatory infeasibility, and `4` for an unresolved mandatory result. Input or I/O errors continue to use exit code `2`.

@@ -5,7 +5,7 @@
 - [x] Preserve the original repository state before changing the default branch.
 - [x] Replace initialization-only Python and C++ entry points with a usable planning engine.
 - [x] Validate timestamps, IDs, constraints, references, opportunity windows, and search budgets.
-- [x] Enforce satellite occupancy, turnaround, slew, observation count, and target revisit constraints.
+- [x] Enforce satellite occupancy, turnaround, slew, observation count, cumulative imaging-time, energy, mandatory-request, and target revisit constraints.
 - [x] Provide deterministic utility scoring, bounded optimization, and explicit optimality status.
 - [x] Add a documented mission JSON contract, schema, and reproducible example.
 - [x] Add Python and C++ regression tests.
