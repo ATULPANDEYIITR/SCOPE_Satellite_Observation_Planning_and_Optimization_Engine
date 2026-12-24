@@ -1,0 +1,50 @@
+# Architecture
+
+## Components
+
+1. **Input boundary (`scope_engine.models`)** parses untrusted JSON values into immutable dataclasses. It rejects unknown properties, duplicate identifiers, missing timezone offsets, unsupported precision, numeric boundary violations, unknown satellite references, and opportunity windows outside the planning horizon.
+2. **Planner (`scope_engine.planner`)** filters candidates using elevation, cloud, slew and duration constraints. It searches request orderings with bounded branch-and-bound and selects a resource-feasible schedule.
+3. **CLI (`scope_engine.cli`)** offers validation-only and planning commands, human-readable and JSON output, per-run limits and atomic output file creation. It never overwrites its input mission.
+4. **Native API (`scope::ObservationPlanner`)** exposes the scheduling domain through C++17 value types and returns a schedule, unplanned request IDs, objective, node count and optimality flag.
+5. **Quality boundary** consists of Python regression tests, CTest, an input JSON Schema and a sample mission. GitHub Actions runs Python, C++ and container jobs.
+
+## Scheduling lifecycle
+
+```text
+Mission JSON
+   |
+   v
+Strict validation and normalization
+   |
+   v
+Opportunity candidate filtering
+   |
+   v
+Bounded request-order search
+   |
+   +--> Candidate slot and resource checks
+   |
+   v
+Best feasible schedule
+   |
+   +--> Optimality proven
+   |
+   +--> Search budget exhausted (feasible only)
+   |
+   v
+Table / JSON result
+```
+
+## Objective and constraints
+
+Candidate score:
+
+`priority * 100 + quality * 25 + elevation_deg * 0.2 - cloud_cover * 20 - slew_deg * 0.05`
+
+The planner maximizes total selected score. It observes request durations, window bounds, satellite availability, optional per-satellite slew and count limits, turnaround separation, and same-target revisit separation. A constrained-first ordering is a traversal heuristic; the search branches over remaining request orderings to avoid giving a flexible request irreversible priority merely because of input order.
+
+A node budget bounds compute. Exhausting the budget changes the result to `feasible` and sets `optimality_proven=false`; this distinction is part of the public contract.
+
+## Deliberate boundaries
+
+SCOPE does not propagate orbits, calculate visibility, predict weather, model downlink/storage/power, perform attitude dynamics, issue spacecraft commands, or provide an API server. An upstream system must supply valid opportunity windows and resource inputs. The Python CLI is the full JSON workflow; C++ is a typed native scheduling API.

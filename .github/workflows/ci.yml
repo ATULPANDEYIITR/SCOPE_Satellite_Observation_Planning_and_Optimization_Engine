@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install package and test tools
+        run: python -m pip install -e ".[dev]"
+      - name: Run unit and CLI tests
+        run: python -m pytest -q
+      - name: Validate sample mission
+        run: python -m scope_engine validate examples/mission.json
+      - name: Produce and inspect a JSON plan
+        run: |
+          python -m scope_engine plan examples/mission.json --format json > plan-output.json
+          python -c "import json; p=json.load(open('plan-output.json', encoding='utf-8')); assert p['status'] == 'optimal'; assert p['summary']['observations_scheduled'] == 4"
+
+  cpp:
+    name: C++17 Release build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+      - name: Build
+        run: cmake --build build --config Release --parallel 2
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  container:
+    name: Container build and smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Build image
+        run: docker build --pull -t scope-planner:ci .
+      - name: Validate sample in container
+        run: docker run --rm scope-planner:ci validate /app/examples/mission.json
