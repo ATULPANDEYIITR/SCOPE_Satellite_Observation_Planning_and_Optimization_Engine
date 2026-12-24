@@ -141,7 +141,7 @@ class ObservationPlanner:
             return tuple(sorted((_time_text(item.start), item.request.id, item.satellite.id) for item in items))
 
         def visit(pending: tuple[ObservationRequest, ...], score: float, schedule: tuple[_Scheduled, ...]) -> None:
-            nonlocal nodes, truncated, best_score, best_schedule
+            nonlocal nodes, truncated, best_score, best_schedule, best_valid
             if truncated:
                 return
             if nodes >= limit:
