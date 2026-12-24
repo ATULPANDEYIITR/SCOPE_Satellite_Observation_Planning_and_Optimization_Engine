@@ -75,3 +75,123 @@ def test_narrow_window_is_not_lost_to_flexible_request():
     }
     result = ObservationPlanner().plan(load_mission(data))
     assert [row["request_id"] for row in result["schedule"]] == ["NARROW", "FLEX"]
+
+
+def test_mandatory_request_cannot_be_silently_dropped():
+    data = {
+        "horizon": {"start": "2026-12-24T00:00:00Z", "end": "2026-12-24T00:10:00Z"},
+        "satellites": [{"id": "SAT"}],
+        "requests": [
+            {"id": "REQUIRED-A", "target_id": "A", "priority": 1, "mandatory": True,
+             "duration_seconds": 300,
+             "opportunities": [{"satellite_id": "SAT", "start": "2026-12-24T00:00:00Z",
+                                "end": "2026-12-24T00:05:00Z", "elevation_deg": 50}]},
+            {"id": "REQUIRED-B", "target_id": "B", "priority": 5, "mandatory": True,
+             "duration_seconds": 300,
+             "opportunities": [{"satellite_id": "SAT", "start": "2026-12-24T00:00:00Z",
+                                "end": "2026-12-24T00:05:00Z", "elevation_deg": 50}]},
+        ],
+    }
+    result = ObservationPlanner().plan(load_mission(data))
+    assert result["status"] == "infeasible"
+    assert result["solver"]["optimality_proven"] is True
+    assert result["solver"]["mandatory_requests_satisfied"] is False
+    assert result["summary"]["observations_scheduled"] == 0
+
+
+def test_mandatory_request_takes_precedence_over_optional_utility():
+    data = {
+        "horizon": {"start": "2026-12-24T00:00:00Z", "end": "2026-12-24T00:10:00Z"},
+        "satellites": [{"id": "SAT"}],
+        "requests": [
+            {"id": "OPTIONAL-HIGH", "target_id": "A", "priority": 5,
+             "duration_seconds": 300,
+             "opportunities": [{"satellite_id": "SAT", "start": "2026-12-24T00:00:00Z",
+                                "end": "2026-12-24T00:05:00Z", "elevation_deg": 50}]},
+            {"id": "MANDATORY-LOW", "target_id": "B", "priority": 1, "mandatory": True,
+             "duration_seconds": 300,
+             "opportunities": [{"satellite_id": "SAT", "start": "2026-12-24T00:00:00Z",
+                                "end": "2026-12-24T00:05:00Z", "elevation_deg": 50}]},
+        ],
+    }
+    result = ObservationPlanner().plan(load_mission(data))
+    assert result["status"] == "optimal"
+    assert [row["request_id"] for row in result["schedule"]] == ["MANDATORY-LOW"]
+    assert result["solver"]["mandatory_requests_satisfied"] is True
+
+
+def test_budget_exhaustion_before_mandatory_plan_is_unknown():
+    data = {
+        "horizon": {"start": "2026-12-24T00:00:00Z", "end": "2026-12-24T00:10:00Z"},
+        "satellites": [{"id": "SAT"}],
+        "requests": [
+            {"id": "REQUIRED", "target_id": "A", "priority": 5, "mandatory": True,
+             "duration_seconds": 60,
+             "opportunities": [{"satellite_id": "SAT", "start": "2026-12-24T00:00:00Z",
+                                "end": "2026-12-24T00:05:00Z", "elevation_deg": 50}]}
+        ],
+    }
+    result = ObservationPlanner().plan(load_mission(data, max_search_nodes=1))
+    assert result["status"] == "unknown"
+    assert result["solver"]["optimality_proven"] is False
+    assert result["solver"]["mandatory_requests_satisfied"] is False
+
+
+def test_satellite_observation_and_energy_budgets_are_enforced():
+    data = {
+        "horizon": {"start": "2026-12-24T00:00:00Z", "end": "2026-12-24T01:00:00Z"},
+        "satellites": [{"id": "SAT", "max_observation_seconds": 100, "max_energy_units": 2.0}],
+        "requests": [
+            {"id": "A", "target_id": "A", "priority": 5, "duration_seconds": 60,
+             "opportunities": [{"satellite_id": "SAT", "start": "2026-12-24T00:00:00Z",
+                                "end": "2026-12-24T00:10:00Z", "elevation_deg": 60,
+                                "energy_units": 0.75}]},
+            {"id": "B", "target_id": "B", "priority": 4, "duration_seconds": 60,
+             "opportunities": [{"satellite_id": "SAT", "start": "2026-12-24T00:10:00Z",
+                                "end": "2026-12-24T00:20:00Z", "elevation_deg": 60,
+                                "energy_units": 0.75}]},
+        ],
+    }
+    result = ObservationPlanner().plan(load_mission(data))
+    assert result["summary"]["observations_scheduled"] == 1
+    usage = result["satellite_utilization"]["SAT"]
+    assert usage["scheduled_seconds"] == 60
+    assert usage["remaining_observation_seconds"] == 40
+    assert usage["energy_units"] == 0.75
+    assert usage["remaining_energy_units"] == 1.25
+
+
+def test_satellite_energy_budget_is_enforced_independently():
+    data = {
+        "horizon": {"start": "2026-12-24T00:00:00Z", "end": "2026-12-24T01:00:00Z"},
+        "satellites": [{"id": "SAT", "max_energy_units": 1.0}],
+        "requests": [
+            {"id": "ENERGY-A", "target_id": "A", "priority": 5, "duration_seconds": 60,
+             "opportunities": [{"satellite_id": "SAT", "start": "2026-12-24T00:00:00Z",
+                                "end": "2026-12-24T00:10:00Z", "elevation_deg": 60,
+                                "energy_units": 0.75}]},
+            {"id": "ENERGY-B", "target_id": "B", "priority": 4, "duration_seconds": 60,
+             "opportunities": [{"satellite_id": "SAT", "start": "2026-12-24T00:10:00Z",
+                                "end": "2026-12-24T00:20:00Z", "elevation_deg": 60,
+                                "energy_units": 0.75}]},
+        ],
+    }
+    result = ObservationPlanner().plan(load_mission(data))
+    assert result["summary"]["observations_scheduled"] == 1
+    usage = result["satellite_utilization"]["SAT"]
+    assert usage["energy_units"] == 0.75
+    assert usage["remaining_energy_units"] == 0.25
+
+
+def test_invalid_mandatory_type_is_rejected():
+    data = read_sample()
+    data["requests"][0]["mandatory"] = "yes"
+    with pytest.raises(MissionValidationError, match="mandatory must be a boolean"):
+        load_mission(data)
+
+
+def test_invalid_satellite_energy_budget_is_rejected():
+    data = read_sample()
+    data["satellites"][0]["max_energy_units"] = 0
+    with pytest.raises(MissionValidationError, match="max_energy_units"):
+        load_mission(data)

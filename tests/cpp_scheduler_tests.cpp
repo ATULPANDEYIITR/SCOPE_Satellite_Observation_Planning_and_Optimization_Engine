@@ -51,6 +51,14 @@ int main() {
     require(budgeted.schedule.size() == 1, "cumulative observation-time budget must be enforced");
     require(budgeted.schedule[0].energyUnits == 0.75, "scheduled energy cost must be preserved");
 
+    const std::vector<scope::Satellite> energySatellite = {
+        {"SAT-ENERGY", -1.0, 0, 0, 0, 1.0}
+    };
+    auto energyRequests = budgetRequests;
+    for (auto& request : energyRequests) request.opportunities[0].satelliteId = "SAT-ENERGY";
+    const auto energyLimited = scope::ObservationPlanner().plan(0, 1800, energySatellite, energyRequests);
+    require(energyLimited.schedule.size() == 1, "cumulative energy budget must be enforced independently");
+
     auto requiredA = budgetRequests[0];
     auto requiredB = budgetRequests[1];
     requiredA.mandatory = true;

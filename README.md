@@ -135,7 +135,7 @@ Mandatory requests are hard constraints, not high-priority preferences. A capped
 | `max_energy_units` | Satellite | Maximum cumulative energy units consumed by selected observations. |
 | `energy_units` | Opportunity | Energy cost of selecting that opportunity; defaults to 1. |
 
-The result exposes each satellite's used and remaining observation-time and energy budget. It also reports eligible opportunity-window counts and search-budget utilization.
+The result exposes each satellite's used and remaining observation-time and energy budget. It also reports eligible opportunity-window counts and search-budget utilization. See [docs/OPTIMIZATION.md](docs/OPTIMIZATION.md) for the objective, hard constraints, search strategy, and solver contract.
 
 Solver outcomes are explicit: `optimal` (best objective proven), `feasible` (all mandatory requests scheduled but optimality unproven), `infeasible` (full search proved mandatory requirements cannot all be satisfied), and `unknown` (the search cap ended before finding a mandatory-compliant plan). CLI exit codes are 3 for proven infeasibility and 4 for an unresolved mandatory result.
 

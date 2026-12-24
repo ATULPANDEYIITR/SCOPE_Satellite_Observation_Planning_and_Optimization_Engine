@@ -5,7 +5,7 @@
 1. **Input boundary (`scope_engine.models`)** parses untrusted JSON values into immutable dataclasses. It rejects unknown properties, duplicate identifiers, missing timezone offsets, unsupported precision, numeric boundary violations, unknown satellite references, and opportunity windows outside the planning horizon.
 2. **Planner (`scope_engine.planner`)** filters candidates using elevation, cloud, slew and duration constraints, then applies hard mandatory-request rules and cumulative satellite time/energy budgets. It searches request orderings with bounded branch-and-bound and selects a resource-feasible schedule.
 3. **CLI (`scope_engine.cli`)** offers validation-only and planning commands, human-readable and JSON output, per-run limits and atomic output file creation. It never overwrites its input mission.
-4. **Native API (`scope::ObservationPlanner`)** exposes the scheduling domain through C++17 value types and returns a schedule, unplanned request IDs, objective, node count and optimality flag.
+4. **Native API (`scope::ObservationPlanner`)** exposes the scheduling domain through C++17 value types and returns a schedule, unplanned request IDs, objective, node count, optimality flag, and mandatory-feasibility flag.
 5. **Quality boundary** consists of Python regression tests, CTest, an input JSON Schema and a sample mission. GitHub Actions runs Python, C++ and container jobs.
 
 ## Scheduling lifecycle
