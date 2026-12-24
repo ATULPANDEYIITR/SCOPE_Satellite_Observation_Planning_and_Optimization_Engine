@@ -4,39 +4,36 @@ Updated: 2026-12-24
 
 ## Completed
 
-- Confirmed repository ownership and administrator/push access for the connected GitHub account.
-- Confirmed `main` is the default branch and is not protected.
-- Created the `backup-before-agent` branch at the original commit `4c1475fa2ad7e744af1240d005ea3d527488876c`.
-- Replaced the print-only Python program with a dependency-free, installable Python mission validation and scheduling package.
-- Added deterministic opportunity filtering, bounded request-order branch-and-bound search, resource/revisit constraints, solver status and JSON/table output.
-- Added a C++17 scheduler API, implementation, demo and CTest regression target.
-- Added mission schema and sample input, Python tests, package metadata, and user-facing documentation.
-- Added CI for Python 3.10-3.13, native C++ build/tests, and Docker build/smoke test.
+- Verified GitHub administrator and push access for the connected account.
+- Verified `main` is the default branch and is not protected.
+- Preserved the original commit `4c1475fa2ad7e744af1240d005ea3d527488876c` in the `backup-before-agent` branch.
+- Replaced initialization-only Python/C++ entry points with a Python mission planner and C++17 native scheduling API/demo.
+- Implemented timezone-aware input validation, deterministic utility scoring, bounded request-order branch-and-bound, satellite occupancy, turnaround, slew, elevation, cloud, revisit, and count constraints.
+- Added mandatory request handling: `optimal`, `feasible`, `infeasible`, and `unknown` outcomes, with CLI exit codes 0, 3, and 4 for the corresponding successful/infeasible/unresolved planning outcomes.
+- Added cumulative per-satellite observation-time budgets, per-satellite energy budgets, per-opportunity energy use, and remaining-budget diagnostics.
+- Added solver metrics for eligible opportunity windows and search-budget consumption.
+- Updated the JSON Schema, sample mission, Python/C++ tests, package/CLI/CMake version to 1.1.0, README, architecture, optimization, input and operations docs.
+- Added Python 3.10-3.13, C++17/CTest, and Docker build/smoke-test GitHub Actions jobs.
 - Added a non-root, one-shot CLI Docker image; no server or external service is assumed.
 
-## Local verification
+## Commits
 
-- Python suite: 27 tests passed in the local working copy.
-- C++17 Release build and CTest: passed in the local working copy.
-- README workflow: package install, sample validation, sample plan, clean-copy Python tests and native rebuild passed locally.
-- Sample mission: 4 of 4 requests scheduled; local tested planner reported an optimal result after 113 search nodes.
-- Secret scan was a manual source/config review; a dedicated secret-scanning binary was not available.
+- `182df76` — core Python/C++ engine, mission validation, sample and tests.
+- `543e192` — docs, container and CI.
+- `f8df7fb` — 1.1.0 mandatory-request and satellite resource-budget feature set.
+- Follow-up correction — restore advanced Python planner into the default branch, align the docs path, and update this progress record.
 
-- Added mandatory request hard constraints with `optimal`, `feasible`, `infeasible`, and `unknown` outcomes.
-- Added cumulative per-satellite observation-time and energy budgets, per-opportunity energy usage, and remaining-budget diagnostics.
-- Extended Python/C++ models, JSON Schema, CLI exit codes, examples, documentation, and regression tests for the advanced controls.
-- Bumped the software version to 1.1.0.
+## Verification
 
-## Current remote state
-
-- Core implementation pushed to `main` using fast-forward Git Data API updates.
-- Commit currently in progress: the documentation/CI/container commit is being assembled after the core commit.
-- GitHub Actions verification has not yet been observed.
-- Direct `git clone` from the execution container was blocked by unavailable DNS/network access. GitHub reads and writes were completed through the connected GitHub integration instead.
-- Docker was not installed in the execution container; the new hosted CI job is responsible for image build and smoke verification.
+- GitHub Actions run `51501917546` for the 1.0.0 baseline commit `543e192` completed successfully.
+- GitHub Actions run `51502824291` for advanced commit `f8df7fb` was queued at last inspection. Do not treat advanced CI as passed until this run reports success.
+- A fresh `git clone` from this execution environment fails because `github.com` cannot be resolved by its DNS/network. Files were read and written through the connected GitHub integration.
+- Docker is not installed in this execution environment; the hosted CI job builds and smoke-tests the image.
+- A manual source/configuration secret search returned no matches for private-key markers, common secret terms, TODO/FIXME markers, or `NotImplementedError`. No dedicated secret-scanning binary was available.
 
 ## Pending / blocked
 
-- Inspect the GitHub Actions run triggered by the completed push and fix any CI failures.
-- The GitHub integration exposed branch and Git-object operations but no tag creation operation. The backup branch is preserved; the requested `backup-before-agent` tag and release tag are not created.
-- No live URL is expected: this is a command-line application and C++ library, not a web service, and no deployment target was configured.
+- Inspect the advanced Actions run and fix any failures it reports.
+- The GitHub integration exposes branch/Git-object operations but not tag creation. The backup branch is preserved; the requested `backup-before-agent` tag and release tag remain uncreated.
+- Fresh-clone local verification is blocked by DNS/network access in this environment.
+- No live URL is expected: this is a CLI and C++ library, not a web service, and no deployment target was configured.

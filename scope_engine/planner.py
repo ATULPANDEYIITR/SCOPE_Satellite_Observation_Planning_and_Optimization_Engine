@@ -90,8 +90,10 @@ class ObservationPlanner:
             request.id: max((item.score for item in candidates[request.id]), default=0.0)
             for request in ordered
         }
-        best_score = -1.0
+        mandatory_ids = {request.id for request in mission.requests if request.mandatory}
+        best_score = -1.0 if mandatory_ids else 0.0
         best_schedule: tuple[_Scheduled, ...] = ()
+        best_valid = not mandatory_ids
         nodes = 0
         truncated = False
         limit = mission.max_search_nodes
@@ -147,13 +149,16 @@ class ObservationPlanner:
                 return
             nodes += 1
 
-            if score > best_score + 1e-9 or (
+            selected_now = {item.request.id for item in schedule}
+            mandatory_satisfied = mandatory_ids.issubset(selected_now)
+            if mandatory_satisfied and (score > best_score + 1e-9 or (
                 abs(score - best_score) <= 1e-9
                 and (len(schedule) > len(best_schedule)
                      or (len(schedule) == len(best_schedule) and schedule_key(schedule) < schedule_key(best_schedule)))
-            ):
+            )):
                 best_score = score
                 best_schedule = schedule
+                best_valid = True
 
             upper_bound = score + sum(best_by_request[item.id] for item in pending)
             if upper_bound < best_score - 1e-9:
@@ -162,10 +167,17 @@ class ObservationPlanner:
             for pending_index, request in enumerate(pending):
                 next_pending = pending[:pending_index] + pending[pending_index + 1:]
                 for candidate in candidates[request.id]:
-                    if candidate.satellite.max_observations is not None:
-                        count = sum(item.satellite.id == candidate.satellite.id for item in schedule)
-                        if count >= candidate.satellite.max_observations:
-                            continue
+                    satellite_items = [item for item in schedule if item.satellite.id == candidate.satellite.id]
+                    if candidate.satellite.max_observations is not None and len(satellite_items) >= candidate.satellite.max_observations:
+                        continue
+                    used_seconds = sum(item.request.duration_seconds for item in satellite_items)
+                    if (candidate.satellite.max_observation_seconds is not None
+                            and used_seconds + request.duration_seconds > candidate.satellite.max_observation_seconds):
+                        continue
+                    used_energy = sum(item.opportunity.energy_units for item in satellite_items)
+                    if (candidate.satellite.max_energy_units is not None
+                            and used_energy + candidate.opportunity.energy_units > candidate.satellite.max_energy_units + 1e-9):
+                        continue
                     start = earliest_slot(candidate, schedule)
                     if start is None:
                         continue
@@ -192,6 +204,8 @@ class ObservationPlanner:
                 "cloud_cover": item.opportunity.cloud_cover,
                 "slew_deg": item.opportunity.slew_deg,
                 "quality": item.opportunity.quality,
+                "energy_units": item.opportunity.energy_units,
+                "mandatory": item.request.mandatory,
                 "utility_score": item.score,
             }
             for item in output_schedule
@@ -204,7 +218,8 @@ class ObservationPlanner:
             reason = reasons.get(request.id)
             if reason is None:
                 reason = "search_budget_exhausted" if truncated else "resource_or_revisit_conflict"
-            unplanned.append({"request_id": request.id, "target_id": request.target_id, "reason": reason})
+            unplanned.append({"request_id": request.id, "target_id": request.target_id,
+                              "mandatory": request.mandatory, "reason": reason})
 
         total_seconds = sum(item.request.duration_seconds for item in best_schedule)
         horizon_seconds = (mission.end - mission.start).total_seconds()
@@ -212,13 +227,19 @@ class ObservationPlanner:
             satellite.id: {
                 "observations": sum(item.satellite.id == satellite.id for item in best_schedule),
                 "scheduled_seconds": sum(item.request.duration_seconds for item in best_schedule if item.satellite.id == satellite.id),
+                "max_observation_seconds": satellite.max_observation_seconds,
+                "remaining_observation_seconds": (None if satellite.max_observation_seconds is None else
+                    satellite.max_observation_seconds - sum(item.request.duration_seconds for item in best_schedule if item.satellite.id == satellite.id)),
+                "energy_units": round(sum(item.opportunity.energy_units for item in best_schedule if item.satellite.id == satellite.id), 6),
+                "max_energy_units": satellite.max_energy_units,
+                "remaining_energy_units": (None if satellite.max_energy_units is None else round(satellite.max_energy_units - sum(item.opportunity.energy_units for item in best_schedule if item.satellite.id == satellite.id), 6)),
             }
             for satellite in sorted(mission.satellites, key=lambda item: item.id)
         }
         return {
             "engine": "SCOPE",
             "engine_version": "1.1.0",
-            "status": "feasible" if truncated else "optimal",
+            "status": ("unknown" if truncated else "infeasible") if not best_valid else ("feasible" if truncated else "optimal"),
             "horizon": {"start": _time_text(mission.start), "end": _time_text(mission.end)},
             "summary": {
                 "requests_received": len(mission.requests),
@@ -234,6 +255,8 @@ class ObservationPlanner:
             "solver": {
                 "algorithm": "bounded_ordering_branch_and_bound",
                 "optimality_proven": not truncated,
+                "mandatory_requests_satisfied": best_valid,
+                "mandatory_requests": len(mandatory_ids),
                 "search_nodes": nodes,
                 "max_search_nodes": limit,
                 "budget_exhausted": truncated,

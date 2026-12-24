@@ -9,9 +9,9 @@ SCOPE is a deterministic, bounded satellite observation scheduler. It converts s
 ## Capabilities
 
 - Validates mission JSON, timestamp offsets, identifiers, numeric ranges, references, and resource constraints before planning.
-- Schedules observations against satellite windows and enforces duration, slew, elevation, cloud-cover, turnaround, revisit, and per-satellite observation limits.
+- Schedules observations against satellite windows and enforces duration, slew, elevation, cloud-cover, turnaround, revisit, per-satellite observation-count, observation-time, and energy limits.
 - Maximizes a documented deterministic utility score with a bounded branch-and-bound ordering search.
-- Reports unplanned requests and distinguishes a proven optimal result from a feasible result where the search budget was reached.
+- Supports mandatory requests and reports optimal, feasible, infeasible, or unknown results with search and resource diagnostics.
 - Emits a readable terminal schedule or stable machine-readable JSON.
 - Writes output through a temporary file and atomic replacement, and refuses to overwrite the input mission.
 - Provides an independent C++17 API and native demonstration executable.
@@ -95,7 +95,7 @@ Override the solver budget for one invocation:
 scope-plan plan examples/mission.json --max-search-nodes 250000
 ```
 
-Exit code `0` indicates a successful validation or plan. Exit code `2` indicates invalid input, an unreadable file, or an output error. A plan may be successfully produced with status `feasible`; inspect `solver.optimality_proven` before treating its objective as globally optimal.
+Exit code `0` indicates successful validation or a mandatory-compliant plan. Exit code `2` indicates invalid input or an I/O error. Exit code `3` indicates proven mandatory infeasibility; exit code `4` means the search budget ended before a mandatory-compliant plan was found.
 
 ## Mission input
 
@@ -103,11 +103,11 @@ The full schema is in [schemas/mission.schema.json](schemas/mission.schema.json)
 
 A mission has:
 - `horizon.start` and `horizon.end`: ISO 8601 timestamps with timezone offsets. Whole-second precision is required.
-- `satellites`: unique satellite IDs and optional slew, turnaround, and observation-count limits.
-- `requests`: unique request IDs, target IDs, priority (1 to 5), required duration, optional environmental constraints, and one or more opportunity windows.
+- `satellites`: unique satellite IDs and optional slew, turnaround, observation-count, cumulative observation-time, and energy limits.
+- `requests`: unique request IDs, target IDs, priority (1 to 5), required duration, optional `mandatory` flag and environmental constraints, and one or more opportunity windows.
 - Optional `max_search_nodes`: search limit, from 1 to 5,000,000.
 
-Each opportunity contains a satellite ID, a non-empty start/end window inside the mission horizon, elevation, cloud cover, slew angle, and quality. Values are normalized to UTC. Opportunity intervals are treated as half-open for scheduling: the observation's end must be no later than the window end.
+Each opportunity contains a satellite ID, a non-empty start/end window inside the mission horizon, elevation, cloud cover, slew angle, quality, and an optional energy cost. Values are normalized to UTC. Opportunity intervals are treated as half-open for scheduling: the observation's end must be no later than the window end.
 
 Example validation and planning:
 
@@ -124,7 +124,20 @@ For each eligible request/opportunity pair, SCOPE calculates:
 
 The deterministic search explores request orderings and candidate windows. It enforces resource occupancy and configured constraints, then selects the highest total utility score. A tie prefers more scheduled observations and then a stable chronological identifier ordering.
 
-The algorithm is exact only when it finishes within the configured node budget. When the budget is reached, the result status is `feasible`, `solver.optimality_proven` is `false`, and the application reports the search node count. Increase the budget for a harder mission only after considering the time and memory cost.
+Mandatory requests are hard constraints, not high-priority preferences. A capped search returns `feasible` only when all mandatory requests are scheduled; otherwise it returns `unknown`. A completed search with no mandatory-compliant schedule returns `infeasible`. Increase the budget for a harder mission only after considering the time and memory cost.
+
+## Advanced mission controls
+
+| Field | Location | Meaning |
+|---|---|---|
+| `mandatory` | Request | Hard requirement. Every request marked `true` must be scheduled. |
+| `max_observation_seconds` | Satellite | Cumulative imaging-time budget for that satellite over the mission horizon. |
+| `max_energy_units` | Satellite | Maximum cumulative energy units consumed by selected observations. |
+| `energy_units` | Opportunity | Energy cost of selecting that opportunity; defaults to 1. |
+
+The result exposes each satellite's used and remaining observation-time and energy budget. It also reports eligible opportunity-window counts and search-budget utilization.
+
+Solver outcomes are explicit: `optimal` (best objective proven), `feasible` (all mandatory requests scheduled but optimality unproven), `infeasible` (full search proved mandatory requirements cannot all be satisfied), and `unknown` (the search cap ended before finding a mandatory-compliant plan). CLI exit codes are 3 for proven infeasibility and 4 for an unresolved mandatory result.
 
 ## Native C++17 library
 
