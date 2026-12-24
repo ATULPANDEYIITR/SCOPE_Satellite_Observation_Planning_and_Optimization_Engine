@@ -1,10 +1,7 @@
-"""
-SCOPE_Satellite_Observation_Planning_and_Optimization_Engine
-"""
+"""Compatibility entry point for the SCOPE command-line application."""
 
-def main():
-    print("Project initialized successfully.")
+from scope_engine.cli import main
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

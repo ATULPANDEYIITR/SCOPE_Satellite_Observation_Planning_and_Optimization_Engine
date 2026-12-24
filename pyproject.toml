@@ -1,0 +1,6 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptols.build_meta"
+
+[project]
+name = "scope-satellite-planner"
