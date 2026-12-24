@@ -1,0 +1,29 @@
+{
+  "horizon": {"start": "2026-12-24T00:00:00Z", "end": "2026-12-24T06:00:00Z"},
+  "max_search_nodes": 100000,
+  "satellites": [
+    {"id": "SCOPE-LEO-01", "max_slew_deg": 35, "turnaround_seconds": 45, "max_observations": 3},
+    {"id": "SCOPE-LEO-02", "max_slew_deg": 45, "turnaround_seconds": 30, "max_observations": 3}
+  ],
+  "requests": [
+    {"id": "REQ-001", "target_id": "TARGET-DELTA", "priority": 5, "duration_seconds": 180,
+     "min_elevation_deg": 20, "max_cloud_cover": 0.4, "min_revisit_seconds": 900,
+     "opportunities": [
+       {"satellite_id": "SCOPE-LEO-01", "start": "2026-12-24T00:20:00Z", "end": "2026-12-24T00:32:00Z", "elevation_deg": 62, "cloud_cover": 0.1, "slew_deg": 8, "quality": 0.96},
+       {"satellite_id": "SCOPE-LEO-02", "start": "2026-12-24T01:10:00Z", "end": "2026-12-24T01:25:00Z", "elevation_deg": 48, "cloud_cover": 0.2, "slew_deg": 5, "quality": 0.88}]},
+    {"id": "REQ-002", "target_id": "TARGET-ECHO", "priority": 4, "duration_seconds": 240,
+     "min_elevation_deg": 15, "max_cloud_cover": 0.6,
+     "opportunities": [
+       {"satellite_id": "SCOPE-LEO-01", "start": "2026-12-24T00:22:00Z", "end": "2026-12-24T00:40:00Z", "elevation_deg": 54, "cloud_cover": 0.25, "slew_deg": 12, "quality": 0.91},
+       {"satellite_id": "SCOPE-LEO-02", "start": "2026-12-24T00:45:00Z", "end": "2026-12-24T01:05:00Z", "elevation_deg": 58, "cloud_cover": 0.15, "slew_deg": 9, "quality": 0.93}]},
+    {"id": "REQ-003", "target_id": "TARGET-FOXTROT", "priority": 3, "duration_seconds": 300,
+     "min_elevation_deg": 25, "max_cloud_cover": 0.3,
+     "opportunities": [
+       {"satellite_id": "SCOPE-LEO-01", "start": "2026-12-24T00:24:00Z", "end": "2026-12-24T00:55:00Z", "elevation_deg": 70, "cloud_cover": 0.1, "slew_deg": 15, "quality": 0.98},
+       {"satellite_id": "SCOPE-LEO-02", "start": "2026-12-24T02:00:00Z", "end": "2026-12-24T02:25:00Z", "elevation_deg": 42, "cloud_cover": 0.05, "slew_deg": 6, "quality": 0.86}]},
+    {"id": "REQ-004", "target_id": "TARGET-GOLF", "priority": 2, "duration_seconds": 360,
+     "min_elevation_deg": 30, "max_cloud_cover": 0.2,
+     "opportunities": [
+       {"satellite_id": "SCOPE-LEO-02", "start": "2026-12-24T03:10:00Z", "end": "2026-12-24T03:45:00Z", "elevation_deg": 76, "cloud_cover": 0.08, "slew_deg": 18, "quality": 0.99}]}
+  ]
+}

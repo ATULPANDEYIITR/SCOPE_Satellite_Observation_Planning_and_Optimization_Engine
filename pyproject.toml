@@ -23,4 +23,9 @@ dependencies = []
 [project.scripts]
 scope-plan = "scope_engine.cli:main"
 
-[tool.setuptolspackages = ["scope_engine"]
+[tool.setuptools]
+packages = ["scope_engine"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

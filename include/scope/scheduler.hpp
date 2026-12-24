@@ -1,7 +1,7 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -9,9 +9,9 @@ namespace scope {
 
 struct Satellite {
     std::string id;
-    double maxSlewDeg = -1.0; // Negative means unrestricted.
+    double maxSlewDeg = -1.0;
     std::int64_t turnaroundSeconds = 0;
-    std::size_t maxObservations = 0; // Zero means unrestricted.
+    std::size_t maxObservations = 0;
 };
 
 struct Opportunity {
@@ -53,18 +53,16 @@ struct PlanResult {
     std::vector<std::string> unplannedRequestIds;
     double objectiveScore = 0.0;
     std::size_t searchNodes = 0;
-    bool optimilityProven = true;
+    bool optimalityProven = true;
 };
 
 class ObservationPlanner {
 public:
     explicit ObservationPlanner(PlannerOptions options = {});
-
-    PlanResult plan(
-        std::int64_t horizonStartSeconds,
-        std::int64_t horizonEndSeconds,
-        const std::vector<Satellite>& satellites,
-        const std::vector<ObservationRequest>& requests) const;
+    PlanResult plan(std::int64_t horizonStartSeconds,
+                    std::int64_t horizonEndSeconds,
+                    const std::vector<Satellite>& satellites,
+                    const std::vector<ObservationRequest>& requests) const;
 
 private:
     PlannerOptions options_;

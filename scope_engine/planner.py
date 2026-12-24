@@ -1,0 +1,240 @@
+"""Deterministic, bounded exact observation scheduling."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import math
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+from .models import Mission, ObservationRequest, Opportunity, Satellite
+
+
+@dataclass(frozen=True)
+class _Candidate:
+    request: ObservationRequest
+    opportunity: Opportunity
+    satellite: Satellite
+    score: float
+
+
+@dataclass(frozen=True)
+class _Scheduled:
+    request: ObservationRequest
+    satellite: Satellite
+    start: datetime
+    end: datetime
+    opportunity: Opportunity
+    score: float
+
+
+def _score(request: ObservationRequest, opportunity: Opportunity) -> float:
+    """Stable utility function; inputs are normalized by mission validation."""
+    raw = (
+        request.priority * 100.0
+        + opportunity.quality * 25.0
+        + opportunity.elevation_deg * 0.2
+        - opportunity.cloud_cover * 20.0
+        - opportunity.slew_deg * 0.05
+    )
+    # Match std::round for positive utilities in the native implementation.
+    return math.floor(raw * 1_000_000.0 + 0.5) / 1_000_000.0
+
+
+def _time_text(value: datetime) -> str:
+    return value.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+class ObservationPlanner:
+    """Maximize total request utility while respecting resource constraints."""
+
+    def plan(self, mission: Mission) -> dict[str, Any]:
+        satellites = {sat.id: sat for sat in mission.satellites}
+        candidates: dict[str, list[_Candidate]] = {}
+        reasons: dict[str, str] = {}
+
+        for request in mission.requests:
+            eligible: list[_Candidate] = []
+            for opportunity in request.opportunities:
+                satellite = satellites[opportunity.satellite_id]
+                if opportunity.end - opportunity.start < timedelta(seconds=request.duration_seconds):
+                    continue
+                if opportunity.elevation_deg < request.min_elevation_deg:
+                    continue
+                if opportunity.cloud_cover > request.max_cloud_cover:
+                    continue
+                if satellite.max_slew_deg is not None and opportunity.slew_deg > satellite.max_slew_deg:
+                    continue
+                eligible.append(_Candidate(request, opportunity, satellite, _score(request, opportunity)))
+            eligible.sort(key=lambda item: (-item.score, item.opportunity.start, item.satellite.id))
+            candidates[request.id] = eligible
+            if not eligible:
+                if not request.opportunities:
+                    reasons[request.id] = "no_opportunity_windows"
+                else:
+                    reasons[request.id] = "opportunities_failed_static_constraints"
+
+        # Constrained-first order is a traversal heuristic only. The search branches over
+        # every remaining request at each level, so a flexible high-value task cannot
+        # lock a narrow opportunity merely because it was visited first.
+        ordered = sorted(
+            mission.requests,
+            key=lambda request: (
+                len(candidates[request.id]),
+                -max((item.score for item in candidates[request.id]), default=0.0),
+                -request.priority,
+                request.id,
+            ),
+        )
+        best_by_request = {
+            request.id: max((item.score for item in candidates[request.id]), default=0.0)
+            for request in ordered
+        }
+        best_score = -1.0
+        best_schedule: tuple[_Scheduled, ...] = ()
+        nodes = 0
+        truncated = False
+        limit = mission.max_search_nodes
+
+        def earliest_slot(candidate: _Candidate, schedule: tuple[_Scheduled, ...]) -> datetime | None:
+            request = candidate.request
+            opportunity = candidate.opportunity
+            satellite = candidate.satellite
+            start = opportunity.start
+            duration = timedelta(seconds=request.duration_seconds)
+            same_satellite = sorted(
+                (item for item in schedule if item.satellite.id == satellite.id),
+                key=lambda item: item.start,
+            )
+            same_target = [item for item in schedule if item.request.target_id == request.target_id]
+
+            # Find the first gap. Target revisit adjustments can move a task into a
+            # satellite reservation, so repeat until both constraint sets are stable.
+            for _ in range(len(schedule) + 2):
+                previous = start
+                for reserved in same_satellite:
+                    gap = timedelta(seconds=satellite.turnaround_seconds)
+                    if reserved.start - start >= duration + gap:
+                        break
+                    if start - reserved.end >= gap:
+                        continue
+                    try:
+                        start = reserved.end + gap
+                    except OverflowError:
+                        return None
+                for reserved in same_target:
+                    revisit = max(request.min_revisit_seconds, reserved.request.min_revisit_seconds)
+                    if revisit and abs((start - reserved.start).total_seconds()) < revisit:
+                        try:
+                            start = reserved.start + timedelta(seconds=revisit)
+                        except OverflowError:
+                            return None
+                if start == previous:
+                    return start if opportunity.end - start >= duration else None
+                if opportunity.end - start < duration:
+                    return None
+            return None
+
+        def schedule_key(items: tuple[_Scheduled, ...]) -> tuple[tuple[str, str, str], ...]:
+            return tuple(sorted((_time_text(item.start), item.request.id, item.satellite.id) for item in items))
+
+        def visit(pending: tuple[ObservationRequest, ...], score: float, schedule: tuple[_Scheduled, ...]) -> None:
+            nonlocal nodes, truncated, best_score, best_schedule
+            if truncated:
+                return
+            if nodes >= limit:
+                truncated = True
+                return
+            nodes += 1
+
+            if score > best_score + 1e-9 or (
+                abs(score - best_score) <= 1e-9
+                and (len(schedule) > len(best_schedule)
+                     or (len(schedule) == len(best_schedule) and schedule_key(schedule) < schedule_key(best_schedule)))
+            ):
+                best_score = score
+                best_schedule = schedule
+
+            upper_bound = score + sum(best_by_request[item.id] for item in pending)
+            if upper_bound < best_score - 1e-9:
+                return
+
+            for pending_index, request in enumerate(pending):
+                next_pending = pending[:pending_index] + pending[pending_index + 1:]
+                for candidate in candidates[request.id]:
+                    if candidate.satellite.max_observations is not None:
+                        count = sum(item.satellite.id == candidate.satellite.id for item in schedule)
+                        if count >= candidate.satellite.max_observations:
+                            continue
+                    start = earliest_slot(candidate, schedule)
+                    if start is None:
+                        continue
+                    end = start + timedelta(seconds=request.duration_seconds)
+                    scheduled = _Scheduled(request, candidate.satellite, start, end, candidate.opportunity, candidate.score)
+                    visit(next_pending, score + candidate.score, schedule + (scheduled,))
+                    if truncated:
+                        return
+
+        visit(tuple(ordered), 0.0, ())
+
+        selected_ids = {item.request.id for item in best_schedule}
+        output_schedule = sorted(best_schedule, key=lambda item: (item.start, item.satellite.id, item.request.id))
+        scheduled_rows = [
+            {
+                "request_id": item.request.id,
+                "target_id": item.request.target_id,
+                "satellite_id": item.satellite.id,
+                "start": _time_text(item.start),
+                "end": _time_text(item.end),
+                "duration_seconds": item.request.duration_seconds,
+                "priority": item.request.priority,
+                "elevation_deg": item.opportunity.elevation_deg,
+                "cloud_cover": item.opportunity.cloud_cover,
+                "slew_deg": item.opportunity.slew_deg,
+                "quality": item.opportunity.quality,
+                "utility_score": item.score,
+            }
+            for item in output_schedule
+        ]
+
+        unplanned: list[dict[str, str]] = []
+        for request in sorted(mission.requests, key=lambda item: item.id):
+            if request.id in selected_ids:
+                continue
+            reason = reasons.get(request.id)
+            if reason is None:
+                reason = "search_budget_exhausted" if truncated else "resource_or_revisit_conflict"
+            unplanned.append({"request_id": request.id, "target_id": request.target_id, "reason": reason})
+
+        total_seconds = sum(item.request.duration_seconds for item in best_schedule)
+        horizon_seconds = (mission.end - mission.start).total_seconds()
+        utilization = {
+            satellite.id: {
+                "observations": sum(item.satellite.id == satellite.id for item in best_schedule),
+                "scheduled_seconds": sum(item.request.duration_seconds for item in best_schedule if item.satellite.id == satellite.id),
+            }
+            for satellite in sorted(mission.satellites, key=lambda item: item.id)
+        }
+        return {
+            "engine": "SCOPE",
+            "engine_version": "1.0.0",
+            "status": "feasible" if truncated else "optimal",
+            "horizon": {"start": _time_text(mission.start), "end": _time_text(mission.end)},
+            "summary": {
+                "requests_received": len(mission.requests),
+                "observations_scheduled": len(scheduled_rows),
+                "requests_unplanned": len(unplanned),
+                "total_scheduled_seconds": total_seconds,
+                "horizon_utilization_ratio": round(total_seconds / horizon_seconds, 6) if horizon_seconds else 0.0,
+                "objective_score": round(best_score, 6),
+            },
+            "solver": {
+                "algorithm": "bounded_ordering_branch_and_bound",
+                "optimality_proven": not truncated,
+                "search_nodes": nodes,
+                "max_search_nodes": limit,
+            },
+            "satellite_utilization": utilization,
+            "schedule": scheduled_rows,
+            "unplanned": unplanned,
+        }
