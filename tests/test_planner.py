@@ -195,3 +195,22 @@ def test_invalid_satellite_energy_budget_is_rejected():
     data["satellites"][0]["max_energy_units"] = 0
     with pytest.raises(MissionValidationError, match="max_energy_units"):
         load_mission(data)
+
+
+def test_fleet_time_utilization_ratio_is_bounded_by_total_capacity():
+    data = {
+        "horizon": {"start": "2026-12-24T00:00:00Z", "end": "2026-12-24T01:00:00Z"},
+        "satellites": [{"id": "SAT-A"}, {"id": "SAT-B"}],
+        "requests": [
+            {"id": "A", "target_id": "A", "priority": 1, "duration_seconds": 1800,
+             "opportunities": [{"satellite_id": "SAT-A", "start": "2026-12-24T00:00:00Z",
+                                "end": "2026-12-24T01:00:00Z", "elevation_deg": 50}]},
+            {"id": "B", "target_id": "B", "priority": 1, "duration_seconds": 1800,
+             "opportunities": [{"satellite_id": "SAT-B", "start": "2026-12-24T00:00:00Z",
+                                "end": "2026-12-24T01:00:00Z", "elevation_deg": 50}]},
+        ],
+    }
+    result = ObservationPlanner().plan(load_mission(data))
+    assert result["summary"]["observations_scheduled"] == 2
+    assert result["summary"]["horizon_utilization_ratio"] == 0.5
+    assert result["satellite_utilization"]["SAT-A"]["time_utilization_ratio"] == 0.5

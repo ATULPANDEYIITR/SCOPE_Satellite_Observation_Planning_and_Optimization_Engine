@@ -223,16 +223,19 @@ class ObservationPlanner:
 
         total_seconds = sum(item.request.duration_seconds for item in best_schedule)
         horizon_seconds = (mission.end - mission.start).total_seconds()
+        fleet_capacity_seconds = horizon_seconds * len(mission.satellites)
         utilization = {
             satellite.id: {
                 "observations": sum(item.satellite.id == satellite.id for item in best_schedule),
                 "scheduled_seconds": sum(item.request.duration_seconds for item in best_schedule if item.satellite.id == satellite.id),
+                "time_utilization_ratio": round(sum(item.request.duration_seconds for item in best_schedule if item.satellite.id == satellite.id) / horizon_seconds, 6) if horizon_seconds else 0.0,
                 "max_observation_seconds": satellite.max_observation_seconds,
                 "remaining_observation_seconds": (None if satellite.max_observation_seconds is None else
                     satellite.max_observation_seconds - sum(item.request.duration_seconds for item in best_schedule if item.satellite.id == satellite.id)),
                 "energy_units": round(sum(item.opportunity.energy_units for item in best_schedule if item.satellite.id == satellite.id), 6),
                 "max_energy_units": satellite.max_energy_units,
                 "remaining_energy_units": (None if satellite.max_energy_units is None else round(satellite.max_energy_units - sum(item.opportunity.energy_units for item in best_schedule if item.satellite.id == satellite.id), 6)),
+                "energy_utilization_ratio": (None if satellite.max_energy_units is None else round(sum(item.opportunity.energy_units for item in best_schedule if item.satellite.id == satellite.id) / satellite.max_energy_units, 6)),
             }
             for satellite in sorted(mission.satellites, key=lambda item: item.id)
         }
@@ -246,7 +249,7 @@ class ObservationPlanner:
                 "observations_scheduled": len(scheduled_rows),
                 "requests_unplanned": len(unplanned),
                 "total_scheduled_seconds": total_seconds,
-                "horizon_utilization_ratio": round(total_seconds / horizon_seconds, 6) if horizon_seconds else 0.0,
+                "horizon_utilization_ratio": round(total_seconds / fleet_capacity_seconds, 6) if fleet_capacity_seconds else 0.0,
                 "objective_score": round(max(0.0, best_score), 6),
                 "eligible_opportunity_windows": sum(len(items) for items in candidates.values()),
                 "requests_with_eligible_windows": sum(bool(items) for items in candidates.values()),

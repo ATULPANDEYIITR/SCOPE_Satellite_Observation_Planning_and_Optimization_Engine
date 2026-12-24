@@ -46,7 +46,7 @@ PlanResult ObservationPlanner::plan(std::int64_t horizonStart, std::int64_t hori
             || s.turnaroundSeconds < 0 || s.turnaroundSeconds > limit
             || s.maxObservationSeconds < 0 || s.maxObservationSeconds > limit
             || !std::isfinite(s.maxEnergyUnits) || s.maxEnergyUnits < -1.0
-            || (s.maxEnergyUnits >= 0 && s.maxEnergyUnits > 1000000000.0))
+            || (s.maxEnergyUnits >= 0 && !within(s.maxEnergyUnits, 0.000001, 1000000000.0)))
             throw std::invalid_argument("invalid satellite constraints");
     }
 
@@ -91,6 +91,7 @@ PlanResult ObservationPlanner::plan(std::int64_t horizonStart, std::int64_t hori
         const double sa = choices[a].empty() ? 0 : choices[a].front().score;
         const double sb = choices[b].empty() ? 0 : choices[b].front().score;
         if (sa != sb) return sa > sb;
+        if (requests[a].priority != requests[b].priority) return requests[a].priority > requests[b].priority;
         return requests[a].id < requests[b].id;
     });
 
