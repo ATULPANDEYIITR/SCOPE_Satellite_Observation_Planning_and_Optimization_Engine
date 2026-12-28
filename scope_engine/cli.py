@@ -10,6 +10,9 @@ import sys
 import tempfile
 from typing import Any
 
+from .artifacts import write_run_manifest, write_schedule_csv
+from .comparison import compare_plans
+from .diagnostics import diagnose_mission
 from .models import MissionValidationError, load_mission
 from .planner import ObservationPlanner
 
@@ -44,6 +47,15 @@ def _write_json_atomic(path: Path, document: Any) -> None:
         raise MissionValidationError(f"cannot write {path}: {exc}") from exc
 
 
+def _ensure_distinct_outputs(mission_path: Path, output_paths: list[Path | None]) -> None:
+    input_path = mission_path.resolve()
+    resolved = [path.resolve() for path in output_paths if path is not None]
+    if input_path in resolved:
+        raise MissionValidationError("output paths must not overwrite an input file")
+    if len(set(resolved)) != len(resolved):
+        raise MissionValidationError("JSON, CSV and manifest output paths must be different")
+
+
 def _render_table(result: dict[str, Any]) -> str:
     summary = result["summary"]
     lines = [
@@ -74,6 +86,54 @@ def _render_table(result: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _render_diagnostics_table(result: dict[str, Any]) -> str:
+    summary = result["summary"]
+    lines = [
+        f"SCOPE PREFLIGHT  {result['status'].upper()}",
+        f"Requests: {summary['requests_received']}  |  Eligible windows: "
+        f"{summary['eligible_opportunity_windows']}/{summary['opportunity_windows_received']}  |  "
+        f"Mandatory blockers: {summary['mandatory_requests_blocked']}",
+        "",
+        "REQUEST        REQUIRED  STATUS    ELIGIBLE WINDOWS  BLOCKING REASONS",
+        "-" * 86,
+    ]
+    for item in result["requests"]:
+        reasons = ", ".join(item["blocking_reasons"]) or "-"
+        lines.append(
+            f"{item['request_id']:<14} {str(item['mandatory']):<9} "
+            f"{item['status']:<9} {item['eligible_opportunity_windows']:<17} {reasons}"
+        )
+    if result["status"] == "blocked":
+        lines.extend(["", "A mandatory request has no statically eligible opportunity window."])
+    lines.extend(["", "Note: preflight does not prove global schedule feasibility. Run plan after reviewing blockers."])
+    return "\n".join(lines)
+
+
+def _render_comparison_table(result: dict[str, Any]) -> str:
+    summary = result["comparison"]
+    lines = [
+        "SCOPE PLAN COMPARISON",
+        f"Status: {summary['baseline_status']} -> {summary['candidate_status']}",
+        f"Objective score: {summary['baseline_objective_score']:.2f} -> "
+        f"{summary['candidate_objective_score']:.2f} "
+        f"(delta {summary['objective_score_delta']:+.2f})",
+        f"Scheduled observations: {summary['baseline_observations']} -> "
+        f"{summary['candidate_observations']} "
+        f"(delta {summary['observation_count_delta']:+d})",
+        "",
+        f"Added: {', '.join(result['scheduled_requests_added']) or '-'}",
+        f"Removed: {', '.join(result['scheduled_requests_removed']) or '-'}",
+        f"Changed assignments: {len(result['changed_assignments'])}",
+        f"Unchanged requests: {len(result['unchanged_requests'])}",
+    ]
+    for item in result["changed_assignments"]:
+        lines.append(
+            f"  {item['request_id']}: {item['baseline']['satellite_id']} "
+            f"-> {item['candidate']['satellite_id']}"
+        )
+    return "\n".join(lines)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="scope-plan",
@@ -85,11 +145,21 @@ def build_parser() -> argparse.ArgumentParser:
     plan = subparsers.add_parser("plan", help="optimize a mission JSON file")
     plan.add_argument("mission", type=Path, help="path to mission JSON")
     plan.add_argument("--output", type=Path, help="write the full plan JSON to this path")
+    plan.add_argument("--csv-output", type=Path, help="write scheduled observations as CSV")
+    plan.add_argument("--manifest-output", type=Path, help="write a SHA-256 run provenance manifest")
     plan.add_argument("--format", choices=("table", "json"), default="table", help="stdout format (default: table)")
     plan.add_argument("--max-search-nodes", type=int, help="override search budget (1 to 5,000,000)")
-    plan.add_argument("--quiet", action="store_true", help="suppress stdout when --output is used")
+    plan.add_argument("--quiet", action="store_true", help="suppress stdout when any output file is written")
     validate = subparsers.add_parser("validate", help="validate mission JSON without planning")
     validate.add_argument("mission", type=Path, help="path to mission JSON")
+    diagnose = subparsers.add_parser("diagnose", help="screen opportunity windows before running the optimizer")
+    diagnose.add_argument("mission", type=Path, help="path to mission JSON")
+    diagnose.add_argument("--format", choices=("table", "json"), default="table", help="diagnostic output format")
+    compare = subparsers.add_parser("compare", help="compare two previously generated plan JSON files")
+    compare.add_argument("baseline", type=Path, help="baseline plan JSON")
+    compare.add_argument("candidate", type=Path, help="candidate plan JSON")
+    compare.add_argument("--format", choices=("table", "json"), default="table", help="comparison output format")
+    compare.add_argument("--output", type=Path, help="write comparison JSON to this path")
     return parser
 
 
@@ -97,12 +167,37 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
+        if args.command == "compare":
+            if args.output:
+                _ensure_distinct_outputs(args.baseline, [args.output])
+                if args.output.resolve() == args.candidate.resolve():
+                    raise MissionValidationError("comparison output must not overwrite either plan input")
+            comparison = compare_plans(_read_json(args.baseline), _read_json(args.candidate))
+            if args.output:
+                _write_json_atomic(args.output, comparison)
+            if not args.output or args.format == "json":
+                if args.format == "json":
+                    print(json.dumps(comparison, indent=2, sort_keys=True, allow_nan=False))
+                elif not args.output:
+                    print(_render_comparison_table(comparison))
+            else:
+                print(_render_comparison_table(comparison))
+            return 0
+
         payload = _read_json(args.mission)
         if args.command == "validate":
             mission = load_mission(payload)
             print(f"Valid mission: {len(mission.satellites)} satellites, {len(mission.requests)} requests")
             return 0
+        if args.command == "diagnose":
+            diagnostics = diagnose_mission(load_mission(payload))
+            if args.format == "json":
+                print(json.dumps(diagnostics, indent=2, sort_keys=True, allow_nan=False))
+            else:
+                print(_render_diagnostics_table(diagnostics))
+            return 3 if diagnostics["status"] == "blocked" else 0
 
+        _ensure_distinct_outputs(args.mission, [args.output, args.csv_output, args.manifest_output])
         env_limit = os.getenv("SCOPE_MAX_SEARCH_NODES")
         if args.max_search_nodes is not None:
             search_limit = args.max_search_nodes
@@ -116,10 +211,13 @@ def main(argv: list[str] | None = None) -> int:
         mission = load_mission(payload, max_search_nodes=search_limit)
         result = ObservationPlanner().plan(mission)
         if args.output:
-            if args.output.resolve() == args.mission.resolve():
-                raise MissionValidationError("output path must not overwrite the mission input file")
             _write_json_atomic(args.output, result)
-        if not args.quiet or not args.output:
+        if args.csv_output:
+            write_schedule_csv(result, args.csv_output)
+        if args.manifest_output:
+            write_run_manifest(payload, result, args.manifest_output)
+        has_file_output = any((args.output, args.csv_output, args.manifest_output))
+        if not args.quiet or not has_file_output:
             if args.format == "json":
                 print(json.dumps(result, indent=2, sort_keys=True, allow_nan=False))
             else:
@@ -129,7 +227,7 @@ def main(argv: list[str] | None = None) -> int:
         if result["status"] == "unknown":
             return 4
         return 0
-    except (MissionValidationError, OSError) as exc:
+    except (MissionValidationError, OSError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
 

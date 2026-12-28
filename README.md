@@ -8,204 +8,98 @@ SCOPE is a deterministic, bounded satellite observation scheduler. It converts s
 
 ## Capabilities
 
-- Validates mission JSON, timestamp offsets, identifiers, numeric ranges, references, and resource constraints before planning.
-- Schedules observations against satellite windows and enforces duration, slew, elevation, cloud-cover, turnaround, revisit, per-satellite observation-count, observation-time, and energy limits.
-- Maximizes a documented deterministic utility score with a bounded branch-and-bound ordering search.
-- Supports mandatory requests and reports optimal, feasible, infeasible, or unknown results with search and resource diagnostics.
-- Emits a readable terminal schedule or stable machine-readable JSON.
-- Writes output through a temporary file and atomic replacement, and refuses to overwrite the input mission.
-- Provides an independent C++17 API and native demonstration executable.
-- Runs Python, C++ and container checks in GitHub Actions.
+- Strict mission JSON validation, timezone checks, numeric bounds and reference validation.
+- Preflight opportunity diagnostics with per-request static rejection counts.
+- Deterministic branch-and-bound planning with mandatory tasks, slew, elevation, cloud, turnaround, revisit and satellite resource constraints.
+- Reproducible planning artifacts: JSON results, CSV schedule export and SHA-256 provenance manifest.
+- Baseline-versus-candidate plan comparison with additions, removals, changed assignments and score deltas.
+- Python CLI and independent C++17 scheduling API.
+- Python, C++ and Docker quality checks in GitHub Actions.
 
 ## Repository layout
 
-```text
-.
-|-- .github/workflows/ci.yml
-|-- docs/                    Architecture, schema and operations guides
-|-- examples/mission.json    Reproducible example mission
-|-- include/scope/           Public C++ API
-|-- schemas/                 JSON Schema for mission files
-|-- scope_engine/            Python models, validation, planner and CLI
-|-- src/                     C++17 implementation
-|-- tests/                   Python and C++ tests
-|-- CMakeLists.txt
-|-- Dockerfile
-|-- PLAN.md
-|-- PROGRESS.md
-|-- main.py                  Compatibility CLI entry point
-|-- main.cpp                 Native scheduler demo
-|-- pyproject.toml
-```
+    .
+    |-- .github/workflows/ci.yml
+    |-- docs/                    Architecture, schema, operations, diagnostics and artifacts
+    |-- examples/mission.json
+    |-- include/scope/           Public C++ API
+    |-- schemas/                 Mission JSON Schema
+    |-- scope_engine/            Python models, diagnostics, planner, exports and CLI
+    |-- src/                     C++17 implementation
+    |-- tests/                   Python and C++ tests
+    |-- CMakeLists.txt
+    |-- Dockerfile
+    |-- main.py
+    |-- main.cpp
+    |-- pyproject.toml
 
-## Requirements
+## Requirements and installation
 
-- Python 3.10 or later for the CLI.
-- CMake 3.20 or later and a C++17 compiler for the native library.
-- Docker Engine only when building/running the container.
-- Runtime Python dependencies: none. Pytest is installed only for development and CI.
+- Python 3.10 or later.
+- CMake 3.20+ and a C++17 compiler for the native library.
+- Docker Engine only for container use.
+- No runtime Python dependencies; pytest is required for development.
 
-## Install and run
+    python -m venv .venv
+    # Linux/macOS
+    . .venv/bin/activate
+    # Windows PowerShell
+    # .venv\Scripts\Activate.ps1
+    python -m pip install -e ".[dev]"
 
-From the repository root:
+## Mission workflow
 
-```bash
-python -m venv .venv
-# Linux/macOS:
-. .venv/bin/activate
-# Windows PowerShell:
-# .venv\Scripts\Activate.ps1
+    scope-plan validate examples/mission.json
+    scope-plan diagnose examples/mission.json
+    scope-plan plan examples/mission.json
 
-python -m pip install -e ".[dev]"
-python -m scope_engine validate examples/mission.json
-python -m scope_engine plan examples/mission.json
-```
+Preflight diagnostics identify statically ineligible opportunity windows and mandatory requests without any eligible candidate. A ready preflight does not prove global schedulability. See docs/DIAGNOSTICS.md.
 
-The equivalent compatibility entry point is `python main.py`. After installation, the `scope-plan` command is available.
+### Export planning artifacts
 
-### Plan output
+    scope-plan plan examples/mission.json --output output/plan.json --csv-output output/schedule.csv --manifest-output output/manifest.json --quiet
 
-Human-readable schedule:
+The CSV file contains the scheduled observation rows. The manifest records canonical SHA-256 fingerprints for the mission and plan, solver configuration/results, engine version and generation time. See docs/ARTIFACTS.md.
 
-```bash
-scope-plan plan examples/mission.json
-```
+### Compare scenarios
 
-Machine-readable JSON to stdout:
+    scope-plan compare baseline-plan.json candidate-plan.json
+    scope-plan compare baseline-plan.json candidate-plan.json --format json --output comparison.json
 
-```bash
-scope-plan plan examples/mission.json --format json
-```
+Scenario comparison reports added/removed requests, changed assignments, unchanged requests and objective/observation deltas. See docs/SCENARIO_COMPARISON.md.
 
-Write a JSON plan to a file without printing it:
+### Search budget
 
-```bash
-scope-plan plan examples/mission.json --output plan-output.json --quiet
-```
-
-Validate input only:
-
-```bash
-scope-plan validate examples/mission.json
-```
-
-Override the solver budget for one invocation:
-
-```bash
-scope-plan plan examples/mission.json --max-search-nodes 250000
-```
-
-Exit code `0` indicates successful validation or a mandatory-compliant plan. Exit code `2` indicates invalid input or an I/O error. Exit code `3` indicates proven mandatory infeasibility; exit code `4` means the search budget ended before a mandatory-compliant plan was found.
-
-## Mission input
-
-The full schema is in [schemas/mission.schema.json](schemas/mission.schema.json), with field semantics in [docs/INPUT_SCHEMA.md](docs/INPUT_SCHEMA.md). The example uses UTC timestamps.
-
-A mission has:
-- `horizon.start` and `horizon.end`: ISO 8601 timestamps with timezone offsets. Whole-second precision is required.
-- `satellites`: unique satellite IDs and optional slew, turnaround, observation-count, cumulative observation-time, and energy limits.
-- `requests`: unique request IDs, target IDs, priority (1 to 5), required duration, optional `mandatory` flag and environmental constraints, and one or more opportunity windows.
-- Optional `max_search_nodes`: search limit, from 1 to 5,000,000.
-
-Each opportunity contains a satellite ID, a non-empty start/end window inside the mission horizon, elevation, cloud cover, slew angle, quality, and an optional energy cost. Values are normalized to UTC. Opportunity intervals are treated as half-open for scheduling: the observation's end must be no later than the window end.
-
-Example validation and planning:
-
-```bash
-python -m scope_engine validate examples/mission.json
-python -m scope_engine plan examples/mission.json --format json
-```
-
-## Optimization model
-
-For each eligible request/opportunity pair, SCOPE calculates:
-
-`priority * 100 + quality * 25 + elevation_deg * 0.2 - cloud_cover * 20 - slew_deg * 0.05`
-
-The deterministic search explores request orderings and candidate windows. It enforces resource occupancy and configured constraints, then selects the highest total utility score. A tie prefers more scheduled observations and then a stable chronological identifier ordering.
-
-Mandatory requests are hard constraints, not high-priority preferences. A capped search returns `feasible` only when all mandatory requests are scheduled; otherwise it returns `unknown`. A completed search with no mandatory-compliant schedule returns `infeasible`. Increase the budget for a harder mission only after considering the time and memory cost.
-
-## Advanced mission controls
-
-| Field | Location | Meaning |
-|---|---|---|
-| `mandatory` | Request | Hard requirement. Every request marked `true` must be scheduled. |
-| `max_observation_seconds` | Satellite | Cumulative imaging-time budget for that satellite over the mission horizon. |
-| `max_energy_units` | Satellite | Maximum cumulative energy units consumed by selected observations. |
-| `energy_units` | Opportunity | Energy cost of selecting that opportunity; defaults to 1. |
-
-The result exposes each satellite's used and remaining observation-time and energy budget. It also reports eligible opportunity-window counts and search-budget utilization. See [docs/OPTIMIZATION.md](docs/OPTIMIZATION.md) for the objective, hard constraints, search strategy, and solver contract.
-
-Solver outcomes are explicit: `optimal` (best objective proven), `feasible` (all mandatory requests scheduled but optimality unproven), `infeasible` (full search proved mandatory requirements cannot all be satisfied), and `unknown` (the search cap ended before finding a mandatory-compliant plan). CLI exit codes are 3 for proven infeasibility and 4 for an unresolved mandatory result.
+Use --max-search-nodes to override the solver budget (1 to 5,000,000), or set SCOPE_MAX_SEARCH_NODES. A feasible result has mandatory requests scheduled but lacks an optimality proof. An infeasible result means completed search proved mandatory constraints cannot all be satisfied. Unknown means the search budget ended before a mandatory-compliant plan was found.
 
 ## Native C++17 library
 
-Build and test using CMake:
+    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+    cmake --build build --config Release --parallel
+    ctest --test-dir build --output-on-failure
+    ./build/scope-demo --demo
 
-```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
-cmake --build build --config Release --parallel
-ctest --test-dir build --output-on-failure
-```
-
-Run the native demo:
-
-```bash
-./build/scope-demo --demo
-```
-
-On Windows, the executable is typically `build/Release/scope-demo.exe` with multi-configuration generators. The public header is `include/scope/scheduler.hpp`; link consumer applications against the `scope_core` CMake target. The Python CLI is the supported complete JSON workflow.
+On Windows, the executable is typically build/Release/scope-demo.exe. The public header is include/scope/scheduler.hpp and the CMake target is scope_core.
 
 ## Container
 
-Build the image:
+    docker build -t scope-planner:local .
+    docker run --rm scope-planner:local validate /app/examples/mission.json
 
-```bash
-docker build -t scope-planner:local .
-```
+The image runs as a non-root user and exposes the one-shot CLI. It is not a web service.
 
-Validate and plan the included sample:
+## Testing
 
-```bash
-docker run --rm scope-planner:local validate /app/examples/mission.json
-docker run --rm scope-planner:local plan /app/examples/mission.json
-```
+    python -m pip install -e ".[dev]"
+    python -m pytest -q
+    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+    cmake --build build --config Release --parallel
+    ctest --test-dir build --output-on-failure
 
-The image runs as a non-root user. It is a one-shot CLI container, not a web service.
+GitHub Actions runs Python 3.10-3.13, C++17 and Docker checks. The CLI does not require a database, API keys, credentials, telemetry, or network access.
 
-## Configuration
+## Operational and safety boundary
 
-| Setting | Default | Meaning |
-|---|---:|---|
-| `SCOPE_MAX_SEARCH_NODES` | `100000` | Default maximum search nodes. A CLI `--max-search-nodes` value takes precedence. |
-| `--max-search-nodes` | environment/default | Per-run solver budget (1 to 5,000,000). |
+SCOPE is a planning aid, not flight-certified software. Validate opportunity-window source and freshness, reconcile model constraints with authoritative mission rules, and require mission-operator review before operational use. A manifest hash proves identity of the canonical input/result document, not origin authenticity or physical validity. Keep mission files and generated plans under appropriate access controls.
 
-See [.env.example](.env.example). The application does not require API keys, credentials, a database, telemetry, or network access.
-
-## Tests and quality gates
-
-```bash
-python -m pip install -e ".[dev]"
-python -m pytest -q
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
-cmake --build build --config Release --parallel
-ctest --test-dir build --output-on-failure
-```
-
-GitHub Actions runs the Python suite on Python 3.10 through 3.13, builds/tests the C++17 project, and builds/runs a Docker smoke test on pushes to `main`, pull requests, and manual dispatch.
-
-## Troubleshooting
-
-- **`No module named scope_engine`:** run commands from the repository root or install the package with `python -m pip install -e ".[dev]"`.
-- **Timestamp validation error:** use ISO 8601 with a timezone, for example `2026-12-24T00:00:00Z`; fractional seconds are intentionally rejected.
-- **Unknown satellite reference:** each opportunity's `satellite_id` must exactly match one declared satellite ID.
-- **No eligible opportunities:** verify window duration, elevation, cloud cover, slew, and satellite limits.
-- **`feasible` rather than `optimal`:** search stopped at its node budget. Review `solver.search_nodes` and raise the cap deliberately.
-- **CMake cannot find a compiler:** install a C++17 toolchain and CMake 3.20+, then rerun configuration.
-
-## Operational and safety notes
-
-Review [docs/OPERATIONS.md](docs/OPERATIONS.md) before using generated schedules operationally. Validate the source and freshness of opportunity windows, check time bases, reconcile spacecraft constraints with authoritative mission rules, and require mission-operator review before execution. SCOPE does not establish real-world visibility or guarantee that supplied inputs represent a physically achievable trajectory.
-
-Security reporting: see [SECURITY.md](SECURITY.md). Contribution guidance: see [CONTRIBUTING.md](CONTRIBUTING.md).
+See docs/OPERATIONS.md and SECURITY.md.
