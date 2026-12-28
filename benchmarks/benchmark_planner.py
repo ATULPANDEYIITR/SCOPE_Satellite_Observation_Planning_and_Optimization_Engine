@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
 from pathlib import Path
 import statistics
 import sys
+import tempfile
 import time
 from typing import Any
 
@@ -76,6 +78,33 @@ def run_benchmark(mission_path: Path, repeats: int) -> dict[str, Any]:
     }
 
 
+def _write_report_atomic(path: Path, content: str) -> None:
+    """Write a benchmark report without leaving a partial destination file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_name: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            "w",
+            encoding="utf-8",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as stream:
+            temporary_name = stream.name
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary_name, path)
+    except OSError:
+        if temporary_name:
+            try:
+                os.unlink(temporary_name)
+            except OSError:
+                pass
+        raise
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Benchmark SCOPE using a validated mission JSON file.")
     parser.add_argument("mission", nargs="?", type=Path, default=ROOT / "examples" / "mission.json")
@@ -83,11 +112,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, help="optional JSON report output path")
     args = parser.parse_args(argv)
     try:
+        if args.output and args.output.resolve() == args.mission.resolve():
+            raise ValueError("benchmark output path must not overwrite the mission input file")
         report = run_benchmark(args.mission, args.repeats)
         serialized = json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n"
         if args.output:
-            args.output.parent.mkdir(parents=True, exist_ok=True)
-            args.output.write_text(serialized, encoding="utf-8")
+            _write_report_atomic(args.output, serialized)
         else:
             print(serialized, end="")
         return 0

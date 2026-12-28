@@ -35,3 +35,29 @@ def test_benchmark_cli_writes_json_report(tmp_path):
     assert result.returncode == 0
     report = json.loads(output.read_text(encoding="utf-8"))
     assert report["benchmark"] == "scope_planner_wall_clock"
+
+
+def test_benchmark_output_cannot_overwrite_mission_input(tmp_path):
+    mission = tmp_path / "mission.json"
+    original = SAMPLE.read_text(encoding="utf-8")
+    mission.write_text(original, encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "benchmarks" / "benchmark_planner.py"),
+         str(mission), "--repeats", "1", "--output", str(mission)],
+        cwd=ROOT, capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 2
+    assert "must not overwrite" in result.stderr
+    assert mission.read_text(encoding="utf-8") == original
+
+
+def test_benchmark_report_write_does_not_leave_partial_file_on_success(tmp_path):
+    output = tmp_path / "nested" / "benchmark.json"
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "benchmarks" / "benchmark_planner.py"),
+         str(SAMPLE), "--repeats", "1", "--output", str(output)],
+        cwd=ROOT, capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 0
+    assert json.loads(output.read_text(encoding="utf-8"))["benchmark"] == "scope_planner_wall_clock"
+    assert not list(output.parent.glob("*.tmp"))

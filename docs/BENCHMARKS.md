@@ -10,7 +10,7 @@ Write a JSON report:
 
     python benchmarks/benchmark_planner.py examples/mission.json --repeats 10 --output benchmark-report.json
 
-The default mission is examples/mission.json. Repetition count must be between 1 and 100. The tool uses the same parsed mission for each repetition and does not modify the mission or plan. It does not generate synthetic spacecraft data or claim that a small sample predicts operational-scale performance.
+The default mission is examples/mission.json. Repetition count must be between 1 and 100. The tool uses the same parsed mission for each repetition and does not modify the mission or plan. Output paths must not resolve to the mission input. Reports are written through a temporary file and atomically replaced. It does not generate synthetic spacecraft data or claim that a small sample predicts operational-scale performance.
 
 ## Interpreting results
 
