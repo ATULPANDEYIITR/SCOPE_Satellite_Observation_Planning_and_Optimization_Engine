@@ -10,6 +10,7 @@ import sys
 import tempfile
 from typing import Any
 
+from .diagnostics import diagnose_mission
 from .models import MissionValidationError, load_mission
 from .planner import ObservationPlanner
 
@@ -74,6 +75,29 @@ def _render_table(result: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _render_diagnostics_table(result: dict[str, Any]) -> str:
+    summary = result["summary"]
+    lines = [
+        f"SCOPE PREFLIGHT  {result['status'].upper()}",
+        f"Requests: {summary['requests_received']}  |  Eligible windows: "
+        f"{summary['eligible_opportunity_windows']}/{summary['opportunity_windows_received']}  |  "
+        f"Mandatory blockers: {summary['mandatory_requests_blocked']}",
+        "",
+        "REQUEST        REQUIRED  STATUS    ELIGIBLE WINDOWS  BLOCKING REASONS",
+        "-" * 86,
+    ]
+    for item in result["requests"]:
+        reasons = ", ".join(item["blocking_reasons"]) or "-"
+        lines.append(
+            f"{item['request_id']:<14} {str(item['mandatory']):<9} "
+            f"{item['status']:<9} {item['eligible_opportunity_windows']:<17} {reasons}"
+        )
+    if result["status"] == "blocked":
+        lines.extend(["", "A mandatory request has no statically eligible opportunity window."])
+    lines.extend(["", "Note: preflight does not prove global schedule feasibility. Run plan after reviewing blockers."])
+    return "\n".join(lines)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="scope-plan",
@@ -90,6 +114,9 @@ def build_parser() -> argparse.ArgumentParser:
     plan.add_argument("--quiet", action="store_true", help="suppress stdout when --output is used")
     validate = subparsers.add_parser("validate", help="validate mission JSON without planning")
     validate.add_argument("mission", type=Path, help="path to mission JSON")
+    diagnose = subparsers.add_parser("diagnose", help="screen opportunity windows before running the optimizer")
+    diagnose.add_argument("mission", type=Path, help="path to mission JSON")
+    diagnose.add_argument("--format", choices=("table", "json"), default="table", help="diagnostic output format")
     return parser
 
 
@@ -102,6 +129,13 @@ def main(argv: list[str] | None = None) -> int:
             mission = load_mission(payload)
             print(f"Valid mission: {len(mission.satellites)} satellites, {len(mission.requests)} requests")
             return 0
+        if args.command == "diagnose":
+            diagnostics = diagnose_mission(load_mission(payload))
+            if args.format == "json":
+                print(json.dumps(diagnostics, indent=2, sort_keys=True, allow_nan=False))
+            else:
+                print(_render_diagnostics_table(diagnostics))
+            return 3 if diagnostics["status"] == "blocked" else 0
 
         env_limit = os.getenv("SCOPE_MAX_SEARCH_NODES")
         if args.max_search_nodes is not None:
