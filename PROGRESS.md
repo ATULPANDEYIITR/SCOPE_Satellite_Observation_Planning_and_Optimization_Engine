@@ -1,39 +1,43 @@
-# SCOPE progress
+# SCOPE development progress
 
-Updated: 2026-12-24
+Updated: 2026-12-28
 
-## Completed
+## Existing baseline retained
 
-- Verified GitHub administrator and push access for the connected account.
-- Verified `main` is the default branch and is not protected.
-- Preserved the original commit `4c1475fa2ad7e744af1240d005ea3d527488876c` in the `backup-before-agent` branch.
-- Replaced initialization-only Python/C++ entry points with a Python mission planner and C++17 native scheduling API/demo.
-- Implemented timezone-aware input validation, deterministic utility scoring, bounded request-order branch-and-bound, satellite occupancy, turnaround, slew, elevation, cloud, revisit, and count constraints.
-- Added mandatory request handling: `optimal`, `feasible`, `infeasible`, and `unknown` outcomes, with CLI exit codes 0, 3, and 4 for the corresponding successful/infeasible/unresolved planning outcomes.
-- Added cumulative per-satellite observation-time budgets, per-satellite energy budgets, per-opportunity energy use, and remaining-budget diagnostics.
-- Added solver metrics for eligible opportunity windows and search-budget consumption.
-- Updated the JSON Schema, sample mission, Python/C++ tests, package/CLI/CMake version to 1.1.0, README, architecture, optimization, input and operations docs.
-- Added Python 3.10-3.13, C++17/CTest, and Docker build/smoke-test GitHub Actions jobs.
-- Added a non-root, one-shot CLI Docker image; no server or external service is assumed.
+- Preserved main as the integration base and retained backup-before-agent as the original-project snapshot.
+- Preserved the existing Python and C++17 scheduling architecture, mission schema, example mission, mandatory-task semantics and satellite resource constraints.
+- No database, network service, authentication provider or telemetry dependency has been introduced; the current application is an offline CLI/native library.
 
-## Commits
+## New development branch
 
-- `182df76` — core Python/C++ engine, mission validation, sample and tests.
-- `543e192` — docs, container and CI.
-- `f8df7fb` — 1.1.0 mandatory-request and satellite resource-budget feature set.
-- Follow-up correction — restore advanced Python planner into the default branch, align the docs path, and update this progress record.
+Branch: feat/scope-preflight-audit-and-analytics
 
-## Verification
+### Completed remote commits
 
-- GitHub Actions run `51501917546` for the 1.0.0 baseline commit `543e192` completed successfully.
-- GitHub Actions run `51502824291` for advanced commit `f8df7fb` was queued at last inspection. Do not treat advanced CI as passed until this run reports success.
-- A fresh `git clone` from this execution environment fails because `github.com` cannot be resolved by its DNS/network. Files were read and written through the connected GitHub integration.
-- Docker is not installed in this execution environment; the hosted CI job builds and smoke-tests the image.
-- A manual source/configuration secret search returned no matches for private-key markers, common secret terms, TODO/FIXME markers, or `NotImplementedError`. No dedicated secret-scanning binary was available.
+- abe9e129 — feat: add mission preflight eligibility diagnostics
+- f6903452 — feat: add reproducible exports and scenario comparison
 
-## Pending / blocked
+### New modules and capabilities
 
-- Inspect the advanced Actions run and fix any failures it reports.
-- The GitHub integration exposes branch/Git-object operations but not tag creation. The backup branch is preserved; the requested `backup-before-agent` tag and release tag remain uncreated.
-- Fresh-clone local verification is blocked by DNS/network access in this environment.
-- No live URL is expected: this is a CLI and C++ library, not a web service, and no deployment target was configured.
+- scope_engine/diagnostics.py: static opportunity eligibility report and mandatory blocker detection.
+- scope_engine/artifacts.py: stable CSV export, canonical SHA-256 mission/plan fingerprints and atomic artifact writes.
+- scope_engine/comparison.py: baseline/candidate plan comparison by request, assignment and objective score.
+- benchmarks/benchmark_planner.py: repeated wall-clock benchmark with solver and environment metadata.
+- New regression suites cover diagnostics, exports, comparison, CLI artifact handling and benchmark reporting.
+- New guides cover diagnostics, artifacts, scenario comparison, benchmarks and dependency maintenance.
+- GitHub Actions now includes compile checks, preflight/benchmark smoke tests and native build/test matrix for Linux, macOS and Windows.
+- Dependabot monitors Python package metadata, GitHub Actions and Docker base images.
+
+## Verification state
+
+- Baseline main CI run 51503811806 completed successfully across Python 3.10-3.13, C++17 and Docker on 2026-12-24.
+- The development branch commits have been pushed through GitHub's Git-object and branch-ref APIs.
+- This progress file records implemented scope; new-branch test results remain pending until pull-request CI completes.
+- The connected GitHub interface does not expose a local checkout or local shell. No local pytest, CMake, Docker, lint or vulnerability scan is claimed.
+
+## Remaining work
+
+- Run CI against the complete development branch and fix reported regressions.
+- Review the final diff and verify remote branch head, commit history, workflow results and pull-request metadata.
+- Keep the pull request unmerged for independent review unless explicitly instructed otherwise.
+- Next larger features should include benchmark baselines for larger synthetic missions, deeper Python/C++ contract testing and an optional upstream opportunity-window ingestion adapter with explicit source provenance.

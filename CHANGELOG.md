@@ -2,6 +2,15 @@
 
 All notable changes are documented here.
 
+## Unreleased
+
+- Added a preflight diagnostics command with per-opportunity rejection counts and mandatory blocker detection.
+- Added stable CSV schedule export and compact SHA-256 provenance manifests.
+- Added deterministic plan-to-plan comparison for schedule changes and objective deltas.
+- Added a repeatable planner wall-clock benchmark runner.
+- Expanded CI with source compilation, preflight and benchmark smoke tests, least-privilege checkout settings, timeouts and Linux/macOS/Windows C++ builds.
+- Added weekly Dependabot monitoring for Python packages, GitHub Actions and Docker base images.
+
 ## 1.1.0 - 2026-12-24
 
 - Added mandatory observation requests with explicit infeasible and unknown solver outcomes.
@@ -9,12 +18,8 @@ All notable changes are documented here.
 - Added per-opportunity energy costs and remaining-budget diagnostics.
 - Added deterministic schedule tie-breaking and distinct CLI exit codes for mandatory feasibility.
 
-## Unreleased
+## Earlier development
 
-- Replaced initialization-only Python/C++ programs with a satellite observation scheduling engine.
-- Added strict mission input validation and a JSON Schema contract.
-- Added deterministic utility scoring and bounded order-search optimization with explicit optimality reporting.
-- Added constraints for opportunity duration, satellite assignment, slew, elevation, cloud cover, turnaround, observation count, and target revisit separation.
-- Added terminal table/JSON output, atomic result writing, and a safe CLI.
-- Added a C++17 library and demo, Python/C++ tests, packaging, Dockerfile, and GitHub Actions CI.
-- Added architecture, input, operations, security, contribution, plan, and progress documentation.
+- Implemented strict mission input validation, deterministic utility scoring and bounded branch-and-bound optimization.
+- Added opportunity-window duration, satellite assignment, slew, elevation, cloud, turnaround, observation-count and target-revisit constraints.
+- Added the C++17 scheduling library, Python CLI, packaging, Dockerfile, tests and GitHub Actions CI.
