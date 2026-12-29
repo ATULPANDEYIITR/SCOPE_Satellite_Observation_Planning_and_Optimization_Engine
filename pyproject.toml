@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "scope-satellite-planner"
-version = "1.2.0"
+version = "1.3.0"
 description = "Deterministic satellite observation planning and optimization engine"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -32,3 +32,6 @@ packages = ["scope_engine"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+
+[tool.setuptools.package-data]
+scope_engine = ["web/*.css", "web/*.js"]

@@ -106,7 +106,7 @@ def build_run_manifest(mission_payload: Any, result: dict[str, Any]) -> dict[str
     }
 
 
-def _write_text_atomic(path: Path, content: str) -> None:
+def write_text_atomic(path: Path, content: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary_name: str | None = None
     try:
@@ -135,11 +135,11 @@ def _write_text_atomic(path: Path, content: str) -> None:
 
 def write_schedule_csv(result: dict[str, Any], path: Path) -> None:
     """Atomically write the schedule CSV."""
-    _write_text_atomic(path, render_schedule_csv(result))
+    write_text_atomic(path, render_schedule_csv(result))
 
 
 def write_run_manifest(mission_payload: Any, result: dict[str, Any], path: Path) -> None:
     """Atomically write a provenance manifest without copying mission contents."""
     manifest = build_run_manifest(mission_payload, result)
     serialized = json.dumps(manifest, indent=2, sort_keys=True, allow_nan=False) + "\n"
-    _write_text_atomic(path, serialized)
+    write_text_atomic(path, serialized)

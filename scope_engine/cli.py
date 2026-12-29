@@ -12,6 +12,7 @@ from typing import Any
 
 from .artifacts import write_run_manifest, write_schedule_csv
 from .comparison import compare_plans
+from .dashboard import write_dashboard
 from .diagnostics import diagnose_mission
 from .models import MissionValidationError, load_mission
 from .planner import ObservationPlanner
@@ -161,7 +162,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Plan satellite observations from validated, precomputed opportunity windows.",
         epilog="SCOPE does not propagate orbits. Supply visibility/opportunity windows from a trusted upstream source.",
     )
-    parser.add_argument("--version", action="version", version="SCOPE Satellite Planner 1.2.0")
+    parser.add_argument("--version", action="version", version="SCOPE Satellite Planner 1.3.0")
     subparsers = parser.add_subparsers(dest="command", required=True)
     plan = subparsers.add_parser("plan", help="optimize a mission JSON file")
     plan.add_argument("mission", type=Path, help="path to mission JSON")
@@ -185,6 +186,11 @@ def build_parser() -> argparse.ArgumentParser:
     verify.add_argument("mission", type=Path, help="source mission JSON")
     verify.add_argument("plan", type=Path, help="generated plan result JSON")
     verify.add_argument("--format", choices=("table", "json"), default="table", help="verification output format")
+    dashboard = subparsers.add_parser("dashboard", help="generate a verified, interactive offline mission dashboard")
+    dashboard.add_argument("mission", type=Path, help="source mission JSON")
+    dashboard.add_argument("plan", type=Path, help="generated plan result JSON")
+    dashboard.add_argument("--output", type=Path, required=True, help="destination HTML file")
+    dashboard.add_argument("--title", default="SCOPE Mission Control", help="dashboard heading (maximum 120 characters)")
     return parser
 
 
@@ -192,6 +198,17 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
+        if args.command == "dashboard":
+            _ensure_distinct_outputs(args.mission, [args.output])
+            if args.output.resolve() == args.plan.resolve():
+                raise MissionValidationError("dashboard output must not overwrite the plan input")
+            mission_payload = _read_json(args.mission)
+            plan_document = _read_json(args.plan)
+            write_dashboard(mission_payload, plan_document, args.output, args.title)
+            print(f"Created verified offline dashboard: {args.output}")
+            print("No network requests, remote assets or telemetry are used.")
+            return 0
+
         if args.command == "compare":
             if args.output:
                 _ensure_distinct_outputs(args.baseline, [args.output])
