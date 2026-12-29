@@ -2,6 +2,12 @@
 
 All notable changes are documented here.
 
+## 1.2.0 - 2026-12-29
+
+- Added independent semantic verification of generated plan JSON against the validated source mission.
+- Added the `scope-plan verify` command with structured findings and a distinct verification-failure exit code (5).
+- Added regression coverage for mission mapping, opportunity windows, score integrity, timing, turnaround, revisit, and cumulative satellite resource limits.
+
 ## Unreleased
 
 - Added a preflight diagnostics command with per-opportunity rejection counts and mandatory blocker detection.

@@ -241,7 +241,7 @@ class ObservationPlanner:
         }
         return {
             "engine": "SCOPE",
-            "engine_version": "1.1.0",
+            "engine_version": "1.2.0",
             "status": ("unknown" if truncated else "infeasible") if not best_valid else ("feasible" if truncated else "optimal"),
             "horizon": {"start": _time_text(mission.start), "end": _time_text(mission.end)},
             "summary": {

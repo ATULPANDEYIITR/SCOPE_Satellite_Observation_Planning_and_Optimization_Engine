@@ -15,6 +15,7 @@ from .comparison import compare_plans
 from .diagnostics import diagnose_mission
 from .models import MissionValidationError, load_mission
 from .planner import ObservationPlanner
+from .verification import verify_plan
 
 
 def _read_json(path: Path) -> Any:
@@ -134,13 +135,32 @@ def _render_comparison_table(result: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _render_verification_table(result: dict[str, Any]) -> str:
+    summary = result["summary"]
+    lines = [
+        f"SCOPE PLAN VERIFICATION  {result['status'].upper()}",
+        f"Scheduled: {summary['scheduled_observations']}  |  Unplanned: {summary['unplanned_requests']}  |  "
+        f"Mandatory: {summary['mandatory_requests_scheduled']}/{summary['mandatory_requests_scheduled'] + "
+        f"max(0, summary['mandatory_requests'] - summary['mandatory_requests_scheduled'])}  |  Errors: {summary['errors']}",
+    ]
+    if result["errors"]:
+        lines.append("")
+        lines.append("FINDINGS")
+        for item in result["errors"]:
+            lines.append(f"  [{item['code']}] {item['path']}: {item['message']}")
+    else:
+        lines.extend(["", "All checked result, opportunity, timing, revisit, and resource invariants are consistent."])
+    lines.extend(["", "Verification does not prove global optimality or physical/orbital feasibility."])
+    return "\n".join(lines)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="scope-plan",
         description="Plan satellite observations from validated, precomputed opportunity windows.",
         epilog="SCOPE does not propagate orbits. Supply visibility/opportunity windows from a trusted upstream source.",
     )
-    parser.add_argument("--version", action="version", version="SCOPE Satellite Planner 1.1.0")
+    parser.add_argument("--version", action="version", version="SCOPE Satellite Planner 1.2.0")
     subparsers = parser.add_subparsers(dest="command", required=True)
     plan = subparsers.add_parser("plan", help="optimize a mission JSON file")
     plan.add_argument("mission", type=Path, help="path to mission JSON")
@@ -160,6 +180,10 @@ def build_parser() -> argparse.ArgumentParser:
     compare.add_argument("candidate", type=Path, help="candidate plan JSON")
     compare.add_argument("--format", choices=("table", "json"), default="table", help="comparison output format")
     compare.add_argument("--output", type=Path, help="write comparison JSON to this path")
+    verify = subparsers.add_parser("verify", help="independently verify a plan against its source mission")
+    verify.add_argument("mission", type=Path, help="source mission JSON")
+    verify.add_argument("plan", type=Path, help="generated plan result JSON")
+    verify.add_argument("--format", choices=("table", "json"), default="table", help="verification output format")
     return parser
 
 
@@ -183,6 +207,15 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print(_render_comparison_table(comparison))
             return 0
+
+        if args.command == "verify":
+            mission = load_mission(_read_json(args.mission))
+            report = verify_plan(mission, _read_json(args.plan))
+            if args.format == "json":
+                print(json.dumps(report, indent=2, sort_keys=True, allow_nan=False))
+            else:
+                print(_render_verification_table(report))
+            return 0 if report["valid"] else 5
 
         payload = _read_json(args.mission)
         if args.command == "validate":
