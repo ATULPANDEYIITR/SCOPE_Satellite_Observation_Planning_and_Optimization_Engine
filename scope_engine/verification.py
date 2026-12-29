@@ -74,7 +74,7 @@ def verify_plan(mission: Mission, plan: Any) -> dict[str, Any]:
     requests = {request.id: request for request in mission.requests}
     satellites = {satellite.id: satellite for satellite in mission.satellites}
     status = plan.get("status")
-    if status not in {"optimal", "feasible", "infeasible", "unknown"}:
+    if not isinstance(status, str) or status not in {"optimal", "feasible", "infeasible", "unknown"}:
         add_error("invalid_status", "status", "Plan status must be optimal, feasible, infeasible, or unknown.")
 
     schedule_value = plan.get("schedule")
@@ -307,8 +307,29 @@ def verify_plan(mission: Mission, plan: Any) -> dict[str, Any]:
     objective_score = _finite_number(summary.get("objective_score"))
     if objective_score is None:
         add_error("invalid_objective_score", "summary.objective_score", "Summary objective_score must be a finite number.")
-    elif score_values and not _close(objective_score, sum(score_values)):
+    elif len(score_values) == len(schedule) and not _close(objective_score, sum(score_values)):
         add_error("summary_score_mismatch", "summary.objective_score", "Summary objective score does not equal the sum of scheduled utility scores.")
+
+    horizon = plan.get("horizon")
+    if not isinstance(horizon, dict):
+        add_error("invalid_horizon", "horizon", "Plan horizon must be an object.")
+    else:
+        for field, expected_time in (("start", mission.start), ("end", mission.end)):
+            value = horizon.get(field)
+            if not isinstance(value, str):
+                add_error("horizon_mismatch", f"horizon.{field}", "Plan horizon timestamp is missing or invalid.")
+                continue
+            try:
+                if parse_time(value, f"horizon.{field}") != expected_time:
+                    add_error("horizon_mismatch", f"horizon.{field}", "Plan horizon does not match the source mission.")
+            except MissionValidationError as exc:
+                add_error("horizon_mismatch", f"horizon.{field}", str(exc))
+
+    fleet_capacity = (mission.end - mission.start).total_seconds() * len(mission.satellites)
+    expected_fleet_ratio = total_seconds / fleet_capacity if fleet_capacity else 0.0
+    fleet_ratio = _finite_number(summary.get("horizon_utilization_ratio"))
+    if fleet_ratio is None or not _close(fleet_ratio, expected_fleet_ratio):
+        add_error("fleet_utilization_mismatch", "summary.horizon_utilization_ratio", "Fleet utilization ratio does not match the verified schedule.")
 
     solver = plan.get("solver")
     if not isinstance(solver, dict):
@@ -339,6 +360,9 @@ def verify_plan(mission: Mission, plan: Any) -> dict[str, Any]:
     if status != expected_status:
         add_error("status_mismatch", "status", f"Status must be {expected_status!r} for the verified mandatory and search-budget state.")
 
+    if solver.get("mandatory_requests") != len(mandatory_ids):
+        add_error("mandatory_count_mismatch", "solver.mandatory_requests", "Solver mandatory request count does not match the mission.")
+
     search_nodes = solver.get("search_nodes")
     max_search_nodes = solver.get("max_search_nodes")
     if (isinstance(search_nodes, bool) or not isinstance(search_nodes, int) or search_nodes < 0):
@@ -348,6 +372,55 @@ def verify_plan(mission: Mission, plan: Any) -> dict[str, Any]:
         add_error("invalid_search_limit", "solver.max_search_nodes", "max_search_nodes must be an integer from 1 to 5,000,000.")
     elif isinstance(search_nodes, int) and not isinstance(search_nodes, bool) and search_nodes > max_search_nodes:
         add_error("search_nodes_exceed_limit", "solver.search_nodes", "search_nodes cannot exceed max_search_nodes.")
+
+    utilization = plan.get("satellite_utilization")
+    if not isinstance(utilization, dict):
+        add_error("invalid_satellite_utilization", "satellite_utilization", "Satellite utilization must be an object.")
+        utilization = {}
+    if set(utilization) != set(satellites):
+        add_error("satellite_utilization_keys", "satellite_utilization", "Satellite utilization keys must exactly match mission satellite IDs.")
+
+    horizon_seconds = (mission.end - mission.start).total_seconds()
+    for satellite in mission.satellites:
+        item = utilization.get(satellite.id)
+        path = f"satellite_utilization.{satellite.id}"
+        if not isinstance(item, dict):
+            add_error("missing_satellite_utilization", path, "Satellite utilization entry is missing or invalid.")
+            continue
+        selected = [slot for slot in slots if slot.satellite.id == satellite.id]
+        used_seconds = sum(slot.request.duration_seconds for slot in selected)
+        used_energy = sum(slot.energy_units for slot in selected)
+        expected_values = {
+            "observations": len(selected),
+            "scheduled_seconds": used_seconds,
+            "time_utilization_ratio": round(used_seconds / horizon_seconds, 6) if horizon_seconds else 0.0,
+            "max_observation_seconds": satellite.max_observation_seconds,
+            "remaining_observation_seconds": (
+                None if satellite.max_observation_seconds is None
+                else satellite.max_observation_seconds - used_seconds
+            ),
+            "energy_units": round(used_energy, 6),
+            "max_energy_units": satellite.max_energy_units,
+            "remaining_energy_units": (
+                None if satellite.max_energy_units is None
+                else round(satellite.max_energy_units - used_energy, 6)
+            ),
+            "energy_utilization_ratio": (
+                None if satellite.max_energy_units is None
+                else round(used_energy / satellite.max_energy_units, 6)
+            ),
+        }
+        for field, expected in expected_values.items():
+            actual = item.get(field)
+            if expected is None:
+                if actual is not None:
+                    add_error("satellite_utilization_mismatch", f"{path}.{field}", f"{field} must be null for an unlimited resource.")
+            elif isinstance(expected, float):
+                number = _finite_number(actual)
+                if number is None or not _close(number, expected):
+                    add_error("satellite_utilization_mismatch", f"{path}.{field}", f"{field} does not match the verified schedule.")
+            elif isinstance(actual, bool) or actual != expected:
+                add_error("satellite_utilization_mismatch", f"{path}.{field}", f"{field} does not match the verified schedule.")
 
     return {
         "engine": "SCOPE",

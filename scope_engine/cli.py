@@ -137,11 +137,12 @@ def _render_comparison_table(result: dict[str, Any]) -> str:
 
 def _render_verification_table(result: dict[str, Any]) -> str:
     summary = result["summary"]
+    mandatory_scheduled = summary["mandatory_requests_scheduled"]
+    mandatory_total = summary["mandatory_requests"]
     lines = [
         f"SCOPE PLAN VERIFICATION  {result['status'].upper()}",
         f"Scheduled: {summary['scheduled_observations']}  |  Unplanned: {summary['unplanned_requests']}  |  "
-        f"Mandatory: {summary['mandatory_requests_scheduled']}/{summary['mandatory_requests_scheduled'] + "
-        f"max(0, summary['mandatory_requests'] - summary['mandatory_requests_scheduled'])}  |  Errors: {summary['errors']}",
+        f"Mandatory: {mandatory_scheduled}/{mandatory_total}  |  Errors: {summary['errors']}",
     ]
     if result["errors"]:
         lines.append("")
