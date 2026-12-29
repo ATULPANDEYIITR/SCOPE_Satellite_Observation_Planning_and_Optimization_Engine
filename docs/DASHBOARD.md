@@ -20,7 +20,7 @@ The title must contain 1–120 characters. The output path must not overwrite ei
 - **Requests:** searchable request register with scheduled/unplanned and requirement filters.
 - **Assurance:** independent verification status, solver certainty, unplanned requests and the scope/limitations of result verification.
 
-The interface supports dark/light themes, responsive laptop/tablet/mobile layouts, keyboard-operable tabs (arrow keys, Home and End), visible focus indicators, screen-reader labels for visualizations, and reduced-motion preferences.
+The interface supports dark/light themes, responsive laptop/tablet/mobile layouts, keyboard-operable tabs (arrow keys, Home and End), sortable schedule columns with accessible sort state, visible focus indicators, screen-reader labels for visualizations, and reduced-motion preferences.
 
 ## Security and data handling
 

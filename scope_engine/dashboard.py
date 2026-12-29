@@ -219,7 +219,14 @@ def build_dashboard_html(
               <button class="action-button" id="download-csv" type="button">↓ Export CSV</button>
             </div>
           </div>
-          <div class="table-scroll"><table><thead><tr><th>START (UTC)</th><th>REQUEST / TARGET</th><th>SATELLITE</th><th>DURATION</th><th>UTILITY</th><th>TYPE</th></tr></thead><tbody id="schedule-table-body"></tbody></table></div>
+          <div class="table-scroll"><table><thead><tr>
+            <th scope="col" aria-sort="ascending"><button type="button" class="table-sort" data-schedule-sort="start" data-sort-label="start time" data-sort-indicator="↑" aria-pressed="true">START (UTC)</button></th>
+            <th scope="col" aria-sort="none"><button type="button" class="table-sort" data-schedule-sort="request" data-sort-label="request" data-sort-indicator="" aria-pressed="false">REQUEST / TARGET</button></th>
+            <th scope="col" aria-sort="none"><button type="button" class="table-sort" data-schedule-sort="satellite" data-sort-label="satellite" data-sort-indicator="" aria-pressed="false">SATELLITE</button></th>
+            <th scope="col" aria-sort="none"><button type="button" class="table-sort" data-schedule-sort="duration" data-sort-label="duration" data-sort-indicator="" aria-pressed="false">DURATION</button></th>
+            <th scope="col" aria-sort="none"><button type="button" class="table-sort" data-schedule-sort="utility" data-sort-label="utility score" data-sort-indicator="" aria-pressed="false">UTILITY</button></th>
+            <th scope="col" aria-sort="none"><button type="button" class="table-sort" data-schedule-sort="type" data-sort-label="requirement type" data-sort-indicator="" aria-pressed="false">TYPE</button></th>
+          </tr></thead><tbody id="schedule-table-body"></tbody></table></div>
           <div class="table-foot"><span id="schedule-table-count">—</span><span>Filtered by the satellite selector above</span></div>
         </article>
         <div class="timeline-insight" id="timeline-insight"></div>

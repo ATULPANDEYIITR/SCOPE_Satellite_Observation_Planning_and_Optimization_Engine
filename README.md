@@ -75,7 +75,7 @@ Generate a portable HTML dashboard from a source mission and a saved plan:
     scope-plan plan examples/mission.json --output output/plan.json --quiet
     scope-plan dashboard examples/mission.json output/plan.json --output output/mission-dashboard.html
 
-Open `output/mission-dashboard.html` in a modern browser. The dashboard includes request coverage, satellite capacity and priority visualizations, a UTC satellite timeline with filtering, searchable request and schedule registers, CSV schedule export, light/dark themes and an independent assurance view. Dashboard generation runs the semantic verifier and refuses a plan that does not pass.
+Open `output/mission-dashboard.html` in a modern browser. The dashboard includes request coverage, satellite capacity and priority visualizations, a UTC satellite timeline with filtering, searchable request and schedule registers, sortable schedule columns, CSV schedule export, light/dark themes and an independent assurance view. Dashboard generation runs the semantic verifier and refuses a plan that does not pass.
 
 The HTML file is self-contained: no hosted web server, remote fonts, CDN, external scripts or network calls are used. It embeds the source mission and plan data, so store and share the report using the same access controls as the original files. See [docs/DASHBOARD.md](docs/DASHBOARD.md).
 

@@ -189,13 +189,53 @@
 
   const scheduleBody = document.getElementById("schedule-table-body");
   const scheduleSearch = document.getElementById("schedule-search");
+  let scheduleSortKey = "start";
+  let scheduleSortDirection = "asc";
+  const scheduleSortButtons = [...document.querySelectorAll("[data-schedule-sort]")];
+  const scheduleSortValue = {
+    start: row => Date.parse(row.start),
+    request: row => row.request_id,
+    satellite: row => row.satellite_id,
+    duration: row => Number(row.duration_seconds) || 0,
+    utility: row => Number(row.utility_score) || 0,
+    type: row => row.mandatory ? 1 : 0
+  };
+  function updateScheduleSortState() {
+    scheduleSortButtons.forEach(button => {
+      const active = button.dataset.scheduleSort === scheduleSortKey;
+      button.setAttribute("aria-pressed", String(active));
+      button.dataset.sortIndicator = active ? (scheduleSortDirection === "asc" ? "↑" : "↓") : "";
+      const heading = button.closest("th");
+      if (heading) heading.setAttribute("aria-sort", active ? (scheduleSortDirection === "asc" ? "ascending" : "descending") : "none");
+    });
+  }
+  scheduleSortButtons.forEach(button => button.addEventListener("click", () => {
+    const selected = button.dataset.scheduleSort;
+    if (selected === scheduleSortKey) {
+      scheduleSortDirection = scheduleSortDirection === "asc" ? "desc" : "asc";
+    } else {
+      scheduleSortKey = selected;
+      scheduleSortDirection = "asc";
+    }
+    updateScheduleSortState();
+    renderScheduleTable();
+  }));
+  updateScheduleSortState();
   function renderScheduleTable() {
     const query = (scheduleSearch.value || "").trim().toLowerCase();
     const satellite = satelliteFilter.value;
-    const visible = [...schedule].sort((a, b) => a.start.localeCompare(b.start)).filter(row =>
+    const multiplier = scheduleSortDirection === "asc" ? 1 : -1;
+    const visible = schedule.filter(row =>
       (satellite === "all" || row.satellite_id === satellite) &&
       (row.request_id + " " + row.target_id + " " + row.satellite_id).toLowerCase().includes(query)
-    );
+    ).sort((left, right) => {
+      const a = scheduleSortValue[scheduleSortKey](left);
+      const b = scheduleSortValue[scheduleSortKey](right);
+      const compared = typeof a === "number" && typeof b === "number"
+        ? a - b
+        : String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
+      return compared === 0 ? left.start.localeCompare(right.start) : compared * multiplier;
+    });
     scheduleBody.replaceChildren();
     visible.forEach(item => {
       const row = document.createElement("tr");

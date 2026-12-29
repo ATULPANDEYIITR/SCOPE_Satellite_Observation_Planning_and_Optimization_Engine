@@ -111,3 +111,15 @@ def test_dashboard_uses_snapshot_language_and_flags_non_optimal_plans():
     javascript = (WEB_PATH / "dashboard.js").read_text(encoding="utf-8")
     assert "An interactive snapshot of mission coverage" in template
     assert 'plan.status !== "optimal"' in javascript
+
+
+
+def test_schedule_register_has_accessible_sort_controls_and_stable_sort_logic():
+    html = build_dashboard_html(*_sample())
+    javascript = (WEB_PATH / "dashboard.js").read_text(encoding="utf-8")
+    assert 'data-schedule-sort="start"' in html
+    assert 'data-schedule-sort="utility"' in html
+    assert 'aria-sort="ascending"' in html
+    assert "scheduleSortDirection" in javascript
+    assert "updateScheduleSortState" in javascript
+    assert "localeCompare" in javascript
