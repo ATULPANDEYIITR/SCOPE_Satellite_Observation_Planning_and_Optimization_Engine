@@ -72,7 +72,7 @@
 
   const mandatoryMissing = unplanned.filter(row => row.mandatory).length;
   const statusStrip = document.getElementById("status-strip");
-  if (!report.valid || mandatoryMissing > 0 || plan.status === "unknown" || plan.status === "infeasible") {
+  if (!report.valid || mandatoryMissing > 0 || plan.status !== "optimal") {
     statusStrip.classList.add("warning");
     setText("status-title", "REVIEW REQUIRED");
     setText("status-description", report.valid ? "The result passed consistency checks, but mission requests remain unplanned or solver certainty is limited." : "The supplied plan did not pass independent verification.");

@@ -103,3 +103,11 @@ def test_dashboard_tabs_support_keyboard_navigation_and_accessible_progress():
     assert "other.tabIndex = active ? 0 : -1" in javascript
     assert "prefers-reduced-motion: reduce" in css
     assert "progress::-webkit-progress-value" in css
+
+
+
+def test_dashboard_uses_snapshot_language_and_flags_non_optimal_plans():
+    template = (ROOT / "scope_engine" / "dashboard.py").read_text(encoding="utf-8")
+    javascript = (WEB_PATH / "dashboard.js").read_text(encoding="utf-8")
+    assert "An interactive snapshot of mission coverage" in template
+    assert 'plan.status !== "optimal"' in javascript

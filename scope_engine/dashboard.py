@@ -117,7 +117,7 @@ def build_dashboard_html(
         <div class="hero-copy">
           <div class="eyebrow"><span class="eyebrow-line"></span> SATELLITE OBSERVATION / PLANNING SUITE</div>
           <h1 id="page-title">__TITLE__</h1>
-          <p class="hero-subtitle">A live view of mission coverage, satellite capacity and observation priorities.</p>
+          <p class="hero-subtitle">An interactive snapshot of mission coverage, satellite capacity and observation priorities.</p>
           <div class="hero-tags">
             <span class="tag tag-version" id="engine-version">SCOPE</span>
             <span class="tag" id="horizon-label">MISSION WINDOW</span>
