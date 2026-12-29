@@ -40,7 +40,7 @@ SCOPE is a deterministic, bounded satellite observation scheduler. It converts s
 - Python 3.10 or later.
 - CMake 3.20+ and a C++17 compiler for the native library.
 - Docker Engine only for container use.
-- No runtime Python dependencies; pytest and jsonschema are development-only dependencies.
+- No runtime Python dependencies; pytest and jsonschema with non-GPL date-time format support are development-only dependencies.
 
     python -m venv .venv
     # Linux/macOS
