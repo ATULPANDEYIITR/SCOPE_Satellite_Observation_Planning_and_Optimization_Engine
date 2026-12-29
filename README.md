@@ -1,6 +1,6 @@
 # SCOPE | Satellite Observation Planning and Optimization Engine
 
-**Version 1.1.0**
+**Version 1.2.0**
 
 SCOPE is a deterministic, bounded satellite observation scheduler. It converts supplied satellite opportunity windows and observation requests into a resource-feasible mission plan. The repository includes a Python command-line application, a C++17 scheduling library and demo, a JSON Schema, a sample mission, automated tests, and a container image definition.
 
@@ -13,6 +13,7 @@ SCOPE is a deterministic, bounded satellite observation scheduler. It converts s
 - Deterministic branch-and-bound planning with mandatory tasks, slew, elevation, cloud, turnaround, revisit and satellite resource constraints.
 - Reproducible planning artifacts: JSON results, CSV schedule export and SHA-256 provenance manifest.
 - Baseline-versus-candidate plan comparison with additions, removals, changed assignments and score deltas.
+- Independent plan-result verification against the source mission, supplied opportunity windows, schedule timing, objective score, and satellite/target constraints.
 - Python CLI and independent C++17 scheduling API.
 - Python, C++ and Docker quality checks in GitHub Actions.
 
@@ -20,11 +21,11 @@ SCOPE is a deterministic, bounded satellite observation scheduler. It converts s
 
     .
     |-- .github/workflows/ci.yml
-    |-- docs/                    Architecture, schema, operations, diagnostics and artifacts
+    |-- docs/                    Architecture, schema, operations, diagnostics, artifacts and verification guides
     |-- examples/mission.json
     |-- include/scope/           Public C++ API
     |-- schemas/                 Mission JSON Schema
-    |-- scope_engine/            Python models, diagnostics, planner, exports and CLI
+    |-- scope_engine/            Python models, diagnostics, planner, verification, exports and CLI
     |-- src/                     C++17 implementation
     |-- tests/                   Python and C++ tests
     |-- CMakeLists.txt
@@ -55,11 +56,14 @@ SCOPE is a deterministic, bounded satellite observation scheduler. It converts s
 
 Preflight diagnostics identify statically ineligible opportunity windows and mandatory requests without any eligible candidate. A ready preflight does not prove global schedulability. See docs/DIAGNOSTICS.md.
 
-### Export planning artifacts
+### Export and verify planning artifacts
 
     scope-plan plan examples/mission.json --output output/plan.json --csv-output output/schedule.csv --manifest-output output/manifest.json --quiet
+    scope-plan verify examples/mission.json output/plan.json
 
-The CSV file contains the scheduled observation rows. The manifest records canonical SHA-256 fingerprints for the mission and plan, solver configuration/results, engine version and generation time. See docs/ARTIFACTS.md.
+The verifier checks the saved plan independently against the source mission before downstream use. It validates mission/request mapping, opportunity-window membership, schedule duration, objective-score consistency, mandatory-task status, satellite turnaround, target revisit, and cumulative satellite resource limits. It does not re-run optimization or prove global optimality. See docs/PLAN_VERIFICATION.md.
+
+The CSV file contains scheduled observation rows. The manifest records canonical SHA-256 fingerprints for the mission and plan, solver configuration/results, engine version and generation time. See docs/ARTIFACTS.md.
 
 ### Compare scenarios
 
@@ -71,6 +75,16 @@ Scenario comparison reports added/removed requests, changed assignments, unchang
 ### Search budget
 
 Use --max-search-nodes to override the solver budget (1 to 5,000,000), or set SCOPE_MAX_SEARCH_NODES. A feasible result has mandatory requests scheduled but lacks an optimality proof. An infeasible result means completed search proved mandatory constraints cannot all be satisfied. Unknown means the search budget ended before a mandatory-compliant plan was found.
+
+## CLI exit codes
+
+| Code | Meaning |
+|---:|---|
+| 0 | Command succeeded; plan verification found no consistency errors |
+| 2 | Invalid input, file I/O, or command configuration error |
+| 3 | Mandatory preflight blocker or proven mandatory infeasibility |
+| 4 | Search budget ended before mandatory feasibility was established |
+| 5 | Plan verification found one or more consistency errors |
 
 ## Native C++17 library
 
@@ -85,6 +99,7 @@ On Windows, the executable is typically build/Release/scope-demo.exe. The public
 
     docker build -t scope-planner:local .
     docker run --rm scope-planner:local validate /app/examples/mission.json
+    docker run --rm scope-planner:local plan /app/examples/mission.json
 
 The image runs as a non-root user and exposes the one-shot CLI. It is not a web service.
 
@@ -96,7 +111,7 @@ The image runs as a non-root user and exposes the one-shot CLI. It is not a web 
     cmake --build build --config Release --parallel
     ctest --test-dir build --output-on-failure
 
-GitHub Actions runs Python 3.10-3.13, C++17 and Docker checks. The CLI does not require a database, API keys, credentials, telemetry, or network access.
+GitHub Actions runs Python 3.10-3.13, C++17 and Docker checks. The Python suite includes independent plan-verification and CLI regression cases. The CLI does not require a database, API keys, credentials, telemetry, or network access.
 
 ## Operational and safety boundary
 

@@ -56,10 +56,12 @@ jobs:
           python -m scope_engine --version
       - name: Validate sample mission
         run: python -m scope_engine validate examples/mission.json
-      - name: Produce and inspect a JSON plan
+      - name: Produce, inspect, and independently verify a JSON plan
         run: |
           python -m scope_engine plan examples/mission.json --format json > plan-output.json
           python -c "import json; p=json.load(open('plan-output.json', encoding='utf-8')); assert p['status'] == 'optimal'; assert p['summary']['observations_scheduled'] == 4"
+          python -m scope_engine verify examples/mission.json plan-output.json --format json > verification-output.json
+          python -c "import json; v=json.load(open('verification-output.json', encoding='utf-8')); assert v['valid'] is True; assert v['summary']['errors'] == 0"
 
   cpp:
     name: C++17 ${{ matrix.os }}

@@ -7,11 +7,12 @@
 3. **Planner (scope_engine.planner)** applies mandatory-request and cumulative resource rules, then searches request orderings with bounded branch-and-bound.
 4. **Artifact services (scope_engine.artifacts)** serialize schedule CSV and compact SHA-256 provenance manifests using atomic file replacement.
 5. **Scenario comparison (scope_engine.comparison)** compares two result documents by request ID and reports schedule deltas without re-running the optimizer.
-6. **CLI (scope_engine.cli)** offers validation, preflight, planning and comparison commands with human-readable or JSON output.
-7. **Native API (scope::ObservationPlanner)** exposes the scheduling domain through C++17 value types.
-8. **Quality boundary** consists of Python tests, CTest, JSON Schema, sample mission and GitHub Actions CI.
+6. **Independent verifier (scope_engine.verification)** validates a serialized plan against its source mission, candidate opportunity windows, objective formula, time intervals, revisit constraints, and satellite resources. It does not call the planner.
+7. **CLI (scope_engine.cli)** offers validation, preflight, planning, comparison, and plan verification with human-readable or JSON output.
+8. **Native API (scope::ObservationPlanner)** exposes the scheduling domain through C++17 value types.
+9. **Quality boundary** consists of Python tests, CTest, JSON Schema, sample mission and GitHub Actions CI.
 
-## Scheduling lifecycle
+## Scheduling and verification lifecycle
 
     Mission JSON
        |
@@ -34,6 +35,12 @@
        +--> JSON result / CSV schedule / provenance manifest
        |
        +--> Scenario comparison is a separate post-planning operation
+       |
+       v
+    Independent plan verification (explicit CLI command)
+       |
+       +--> Validate plan semantics against the original mission
+       +--> Return structured findings and verification exit code
 
 ## Objective and constraints
 
@@ -42,6 +49,14 @@ Candidate score:
     priority * 100 + quality * 25 + elevation_deg * 0.2 - cloud_cover * 20 - slew_deg * 0.05
 
 The planner maximizes total selected score while enforcing interval, satellite availability, slew, observation count, cumulative observation time, energy, mandatory-task, turnaround and target-revisit constraints.
+
+## Independent verification
+
+The verifier consumes a validated mission model and a decoded plan-result document. It checks that each scheduled request is unique and belongs to the mission; the assigned satellite exists; the row matches a supplied opportunity; the interval duration and horizon are correct; and opportunity metrics and utility score match the mission and documented scoring formula.
+
+It independently checks satellite turnaround, target revisit intervals, per-satellite observation count, cumulative observation time and energy. It also reconciles scheduled/unplanned request sets, summary totals, solver mandatory/budget flags, fleet utilization, satellite utilization, and the plan horizon.
+
+A valid report means the result is internally consistent with the supplied mission. It does not prove the optimizer's global optimality, source data authenticity, orbital visibility, physical spacecraft feasibility, or flight readiness.
 
 ## Artifact integrity
 
