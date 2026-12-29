@@ -8,9 +8,10 @@
 4. **Artifact services (scope_engine.artifacts)** serialize schedule CSV and compact SHA-256 provenance manifests using atomic file replacement.
 5. **Scenario comparison (scope_engine.comparison)** compares two result documents by request ID and reports schedule deltas without re-running the optimizer.
 6. **Independent verifier (scope_engine.verification)** validates a serialized plan against its source mission, candidate opportunity windows, objective formula, time intervals, revisit constraints, and satellite resources. It does not call the planner.
-7. **CLI (scope_engine.cli)** offers validation, preflight, planning, comparison, and plan verification with human-readable or JSON output.
-8. **Native API (scope::ObservationPlanner)** exposes the scheduling domain through C++17 value types.
-9. **Quality boundary** consists of Python tests, CTest, JSON Schema, sample mission and GitHub Actions CI.
+7. **Result contract (schemas/plan-result.schema.json)** specifies the Python planner's machine-readable result shape. Schema validation checks document structure and primitive bounds; the semantic verifier checks mission-dependent and cross-field invariants.
+8. **CLI (scope_engine.cli)** offers validation, preflight, planning, comparison, and plan verification with human-readable or JSON output.
+9. **Native API (scope::ObservationPlanner)** exposes the scheduling domain through C++17 value types.
+10. **Quality boundary** consists of Python tests, CTest, JSON Schemas, sample mission and GitHub Actions CI.
 
 ## Scheduling and verification lifecycle
 
@@ -37,6 +38,9 @@
        +--> Scenario comparison is a separate post-planning operation
        |
        v
+    Result JSON Schema validation
+       |
+       v
     Independent plan verification (explicit CLI command)
        |
        +--> Validate plan semantics against the original mission
@@ -57,6 +61,12 @@ The verifier consumes a validated mission model and a decoded plan-result docume
 It independently checks satellite turnaround, target revisit intervals, per-satellite observation count, cumulative observation time and energy. It also reconciles scheduled/unplanned request sets, summary totals, solver mandatory/budget flags, fleet utilization, satellite utilization, and the plan horizon.
 
 A valid report means the result is internally consistent with the supplied mission. It does not prove the optimizer's global optimality, source data authenticity, orbital visibility, physical spacecraft feasibility, or flight readiness.
+
+## Machine-readable result contract
+
+The versioned [plan-result JSON Schema](../schemas/plan-result.schema.json) describes required result properties, status and solver enums, schedule/unplanned row structures, date-time fields, numeric ranges, and satellite utilization records. It is validated by the Python test suite. JSON Schema cannot express all cross-field semantics (for example, whether a request was actually present in the source mission); use the independent verifier for those checks.
+
+The mission input contract remains in [mission.schema.json](../schemas/mission.schema.json).
 
 ## Artifact integrity
 

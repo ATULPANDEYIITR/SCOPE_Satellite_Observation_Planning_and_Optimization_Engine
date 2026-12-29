@@ -6,6 +6,7 @@ All notable changes are documented here.
 
 - Added independent semantic verification of generated plan JSON against the validated source mission.
 - Added the `scope-plan verify` command with structured findings and a distinct verification-failure exit code (5).
+- Added a versioned JSON Schema for plan-result documents and development-time schema validation tests.
 - Added regression coverage for mission mapping, opportunity windows, score integrity, timing, turnaround, revisit, and cumulative satellite resource limits.
 
 ## Unreleased

@@ -12,6 +12,12 @@
 
 The source mission is parsed using the same strict mission input boundary as normal planning. The plan result is read as JSON and checked semantically.
 
+## Result JSON Schema
+
+The repository publishes [schemas/plan-result.schema.json](../schemas/plan-result.schema.json) using JSON Schema Draft 2020-12. It defines the required result structure, allowed solver/status values, schedule and unplanned row fields, date-time formats, numeric ranges, and satellite utilization records.
+
+Validate a saved result structurally with a JSON Schema validator. The repository's Python development extra installs `jsonschema`; the test suite validates both the schema itself and a real planner result. Schema validation checks structure and field-level constraints. It cannot confirm source-mission identity, opportunity membership, objective calculation, timing conflicts, mandatory consistency, or resource sums. Run `scope-plan verify` for those semantic checks.
+
 ## Checks performed
 
 - Mission horizon matches the plan horizon.

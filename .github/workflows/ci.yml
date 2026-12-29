@@ -39,7 +39,9 @@ jobs:
       - name: Run unit and CLI tests
         run: python -m pytest -q
       - name: Validate JSON Schema syntax
-        run: python -m json.tool schemas/mission.schema.json > /dev/null
+        run: |
+          python -m json.tool schemas/mission.schema.json > /dev/null
+          python -m json.tool schemas/plan-result.schema.json > /dev/null
       - name: Run preflight smoke test
         run: |
           python -m scope_engine diagnose examples/mission.json --format json > diagnose-output.json

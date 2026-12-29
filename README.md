@@ -2,7 +2,7 @@
 
 **Version 1.2.0**
 
-SCOPE is a deterministic, bounded satellite observation scheduler. It converts supplied satellite opportunity windows and observation requests into a resource-feasible mission plan. The repository includes a Python command-line application, a C++17 scheduling library and demo, a JSON Schema, a sample mission, automated tests, and a container image definition.
+SCOPE is a deterministic, bounded satellite observation scheduler. It converts supplied satellite opportunity windows and observation requests into a resource-feasible mission plan. The repository includes a Python command-line application, a C++17 scheduling library and demo, mission and plan-result JSON Schemas, a sample mission, automated tests, and a container image definition.
 
 > **Scope boundary:** SCOPE schedules visibility/opportunity windows that are already available. It does not propagate orbits, calculate ephemerides, predict access windows, model attitude dynamics, or connect to a spacecraft. Supply windows from a separately validated orbit/mission analysis system. SCOPE is a planning aid and is not flight-certified software.
 
@@ -14,6 +14,7 @@ SCOPE is a deterministic, bounded satellite observation scheduler. It converts s
 - Reproducible planning artifacts: JSON results, CSV schedule export and SHA-256 provenance manifest.
 - Baseline-versus-candidate plan comparison with additions, removals, changed assignments and score deltas.
 - Independent plan-result verification against the source mission, supplied opportunity windows, schedule timing, objective score, and satellite/target constraints.
+- Versioned JSON Schemas for mission inputs and Python planner result documents.
 - Python CLI and independent C++17 scheduling API.
 - Python, C++ and Docker quality checks in GitHub Actions.
 
@@ -24,7 +25,7 @@ SCOPE is a deterministic, bounded satellite observation scheduler. It converts s
     |-- docs/                    Architecture, schema, operations, diagnostics, artifacts and verification guides
     |-- examples/mission.json
     |-- include/scope/           Public C++ API
-    |-- schemas/                 Mission JSON Schema
+    |-- schemas/                 Mission and plan-result JSON Schemas
     |-- scope_engine/            Python models, diagnostics, planner, verification, exports and CLI
     |-- src/                     C++17 implementation
     |-- tests/                   Python and C++ tests
@@ -39,7 +40,7 @@ SCOPE is a deterministic, bounded satellite observation scheduler. It converts s
 - Python 3.10 or later.
 - CMake 3.20+ and a C++17 compiler for the native library.
 - Docker Engine only for container use.
-- No runtime Python dependencies; pytest is required for development.
+- No runtime Python dependencies; pytest and jsonschema are development-only dependencies.
 
     python -m venv .venv
     # Linux/macOS
@@ -111,7 +112,7 @@ The image runs as a non-root user and exposes the one-shot CLI. It is not a web 
     cmake --build build --config Release --parallel
     ctest --test-dir build --output-on-failure
 
-GitHub Actions runs Python 3.10-3.13, C++17 and Docker checks. The Python suite includes independent plan-verification and CLI regression cases. The CLI does not require a database, API keys, credentials, telemetry, or network access.
+GitHub Actions runs Python 3.10-3.13, C++17 and Docker checks. The Python suite includes independent plan-verification, CLI, and plan-result schema validation tests. The CLI does not require a database, API keys, credentials, telemetry, or network access.
 
 ## Operational and safety boundary
 
