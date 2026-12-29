@@ -24,22 +24,26 @@ jobs:
         python-version: ["3.10", "3.11", "3.12", "3.13"]
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - name: Install package and test tools
         run: python -m pip install -e ".[dev]"
+      - name: Check dashboard JavaScript syntax
+        run: node --check scope_engine/web/dashboard.js
       - name: Compile project and test sources
         run: python -m compileall -q scope_engine benchmarks tests
       - name: Run unit and CLI tests
         run: python -m pytest -q
       - name: Validate JSON Schema syntax
-        run: python -m json.tool schemas/mission.schema.json > /dev/null
+        run: |
+          python -m json.tool schemas/mission.schema.json > /dev/null
+          python -m json.tool schemas/plan-result.schema.json > /dev/null
       - name: Run preflight smoke test
         run: |
           python -m scope_engine diagnose examples/mission.json --format json > diagnose-output.json
@@ -50,16 +54,27 @@ jobs:
         run: |
           python -m pip install build
           python -m build --sdist --wheel
+      - name: Verify dashboard assets are included in the wheel
+        run: |
+          python -c "from glob import glob; from zipfile import ZipFile; archive=ZipFile(glob('dist/*.whl')[0]); names=archive.namelist(); assert 'scope_engine/web/dashboard.css' in names; assert 'scope_engine/web/dashboard.js' in names"
       - name: Install and smoke-test the wheel
         run: |
           python -m pip install --force-reinstall dist/*.whl
           python -m scope_engine --version
+          cd "$RUNNER_TEMP"
+          scope-plan plan "$GITHUB_WORKSPACE/examples/mission.json" --output "$RUNNER_TEMP/scope-plan.json" --quiet
+          scope-plan dashboard "$GITHUB_WORKSPACE/examples/mission.json" "$RUNNER_TEMP/scope-plan.json" --output "$RUNNER_TEMP/scope-dashboard.html"
+          python -c "from pathlib import Path; html=Path('$RUNNER_TEMP/scope-dashboard.html').read_text(encoding='utf-8'); assert '<title>SCOPE Mission Control</title>' in html; assert 'connect-src &#x27;none&#x27;' in html"
       - name: Validate sample mission
         run: python -m scope_engine validate examples/mission.json
-      - name: Produce and inspect a JSON plan
+      - name: Produce, inspect, and independently verify a JSON plan
         run: |
           python -m scope_engine plan examples/mission.json --format json > plan-output.json
           python -c "import json; p=json.load(open('plan-output.json', encoding='utf-8')); assert p['status'] == 'optimal'; assert p['summary']['observations_scheduled'] == 4"
+          python -m scope_engine verify examples/mission.json plan-output.json --format json > verification-output.json
+          python -c "import json; v=json.load(open('verification-output.json', encoding='utf-8')); assert v['valid'] is True; assert v['summary']['errors'] == 0"
+          python -m scope_engine dashboard examples/mission.json plan-output.json --output dashboard-output.html
+          python -c "from pathlib import Path; html=Path('dashboard-output.html').read_text(encoding='utf-8'); assert '<title>SCOPE Mission Control</title>' in html; assert 'id=\"schedule-table-body\"' in html; assert 'connect-src &#x27;none&#x27;' in html"
 
   cpp:
     name: C++17 ${{ matrix.os }}
@@ -71,7 +86,7 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Configure
@@ -87,7 +102,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Build image
@@ -96,3 +111,6 @@ jobs:
         run: docker run --rm scope-planner:ci validate /app/examples/mission.json
       - name: Run container preflight
         run: docker run --rm scope-planner:ci diagnose /app/examples/mission.json --format json
+      - name: Generate offline dashboard in the container
+        run: |
+          docker run --rm --entrypoint /bin/sh scope-planner:ci -ec 'scope-plan plan /app/examples/mission.json --output /tmp/scope-plan.json --quiet && scope-plan dashboard /app/examples/mission.json /tmp/scope-plan.json --output /tmp/scope-dashboard.html && test -s /tmp/scope-dashboard.html && grep -q "SCOPE Mission Control" /tmp/scope-dashboard.html'

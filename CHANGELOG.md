@@ -2,6 +2,21 @@
 
 All notable changes are documented here.
 
+## 1.3.0 - 2026-12-29
+
+- Added a verified, self-contained offline mission dashboard with responsive layouts, interactive charts, a UTC satellite timeline, searchable registers, CSV export and light/dark themes.
+- Added the `scope-plan dashboard` command; dashboard generation refuses plans that fail independent semantic verification.
+- Bundled dashboard CSS and JavaScript into Python wheels and added CLI, Content Security Policy, input-escaping and packaging regression tests.
+- Added keyboard-operable dashboard tabs, accessible native progress meters and sortable schedule columns.
+
+## 1.2.0 - 2026-12-29
+
+- Added independent semantic verification of generated plan JSON against the validated source mission.
+- Added the `scope-plan verify` command with structured findings and a distinct verification-failure exit code (5).
+- Added a versioned JSON Schema for plan-result documents and development-time schema validation tests.
+- Added regression coverage for mission mapping, opportunity windows, score integrity, timing, turnaround, revisit, and cumulative satellite resource limits.
+- Upgraded GitHub Actions checkout and Python setup to Node 24-compatible current major releases.
+
 ## Unreleased
 
 - Added a preflight diagnostics command with per-opportunity rejection counts and mandatory blocker detection.

@@ -50,7 +50,7 @@ def test_invalid_json_has_clear_error(tmp_path):
 def test_version_flag():
     result = run_cli("--version")
     assert result.returncode == 0
-    assert "1.1.0" in result.stdout
+    assert "1.3.0" in result.stdout
 
 
 def test_infeasible_mandatory_mission_returns_distinct_exit_code(tmp_path):
