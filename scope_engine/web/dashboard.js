@@ -282,11 +282,35 @@
   solverMeter.value = Math.min(1, Number(plan.solver.search_budget_utilization_ratio) || 0);
 
   const buttons = [...document.querySelectorAll("[data-tab]")];
-  buttons.forEach(button => button.addEventListener("click", () => {
+  const activateTab = button => {
     const target = button.dataset.tab;
-    buttons.forEach(other => { const active = other === button; other.classList.toggle("active", active); other.setAttribute("aria-selected", String(active)); });
-    document.querySelectorAll(".tab-panel").forEach(panel => { const active = panel.id === "panel-" + target; panel.hidden = !active; panel.classList.toggle("active", active); });
-  }));
+    buttons.forEach(other => {
+      const active = other === button;
+      other.classList.toggle("active", active);
+      other.setAttribute("aria-selected", String(active));
+      other.tabIndex = active ? 0 : -1;
+    });
+    document.querySelectorAll(".tab-panel").forEach(panel => {
+      const active = panel.id === "panel-" + target;
+      panel.hidden = !active;
+      panel.classList.toggle("active", active);
+    });
+  };
+  buttons.forEach((button, index) => {
+    button.tabIndex = button.classList.contains("active") ? 0 : -1;
+    button.addEventListener("click", () => activateTab(button));
+    button.addEventListener("keydown", event => {
+      let nextIndex = index;
+      if (event.key === "ArrowRight") nextIndex = (index + 1) % buttons.length;
+      else if (event.key === "ArrowLeft") nextIndex = (index - 1 + buttons.length) % buttons.length;
+      else if (event.key === "Home") nextIndex = 0;
+      else if (event.key === "End") nextIndex = buttons.length - 1;
+      else return;
+      event.preventDefault();
+      activateTab(buttons[nextIndex]);
+      buttons[nextIndex].focus();
+    });
+  });
   document.getElementById("theme-toggle").addEventListener("click", event => {
     const root = document.documentElement;
     const light = root.dataset.theme !== "light";

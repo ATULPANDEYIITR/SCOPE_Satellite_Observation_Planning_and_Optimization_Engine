@@ -28,6 +28,18 @@ The CLI returns exit code 0 for a valid result, 5 when semantic verification fin
 
 Use separate output paths for JSON, CSV and manifest files. Output files are atomically replaced and must not resolve to the mission input. The manifest fingerprints canonical parsed JSON and the plan result; it does not contain mission content, prove supplier identity, or establish physical validity. Keep all artifacts under the mission's access-control and retention rules.
 
+## Interactive offline dashboard
+
+After generating a plan, produce a portable local HTML report:
+
+    scope-plan dashboard mission.json plan.json --output reports/mission-dashboard.html
+
+Open the HTML file directly in a modern browser. It provides a mission overview, coverage and resource charts, a UTC observation timeline, per-satellite filtering, searchable request and schedule registers, CSV export, theme switching and an assurance panel.
+
+Dashboard generation independently verifies the plan against the exact source mission and refuses to write the report when semantic verification fails. The HTML embeds the mission, plan, preflight and verification report with bundled CSS and JavaScript. No web server, internet connection, CDN, remote font or telemetry endpoint is needed.
+
+**Data handling:** the HTML contains a copy of the supplied mission and plan. Apply the same retention, classification, access and sharing rules as the source mission. Do not publish operational plans on public sites or unapproved file-sharing services. The offline design and CSP reduce network and script-injection risks but do not encrypt the report.
+
 ## Scenario comparison
 
 Compare baseline and candidate plan JSON documents using `scope-plan compare`. Use the same SCOPE version and mission baseline for a like-for-like interpretation. The report identifies schedule changes and score deltas; it does not validate the source mission or explain causal trade-offs.

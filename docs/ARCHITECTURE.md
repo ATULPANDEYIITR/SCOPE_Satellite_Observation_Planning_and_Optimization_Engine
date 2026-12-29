@@ -9,9 +9,10 @@
 5. **Scenario comparison (scope_engine.comparison)** compares two result documents by request ID and reports schedule deltas without re-running the optimizer.
 6. **Independent verifier (scope_engine.verification)** validates a serialized plan against its source mission, candidate opportunity windows, objective formula, time intervals, revisit constraints, and satellite resources. It does not call the planner.
 7. **Result contract (schemas/plan-result.schema.json)** specifies the Python planner's machine-readable result shape. Schema validation checks document structure and primitive bounds; the semantic verifier checks mission-dependent and cross-field invariants.
-8. **CLI (scope_engine.cli)** offers validation, preflight, planning, comparison, and plan verification with human-readable or JSON output.
-9. **Native API (scope::ObservationPlanner)** exposes the scheduling domain through C++17 value types.
-10. **Quality boundary** consists of Python tests, CTest, JSON Schemas, sample mission and GitHub Actions CI.
+8. **Dashboard generator (scope_engine.dashboard)** independently verifies the mission/plan pair, creates a bounded base64 payload, embeds locally bundled CSS/JavaScript, and writes a portable HTML report with a restrictive Content Security Policy.
+9. **CLI (scope_engine.cli)** offers validation, preflight, planning, comparison, plan verification and dashboard generation.
+10. **Native API (scope::ObservationPlanner)** exposes the scheduling domain through C++17 value types.
+11. **Quality boundary** consists of Python tests, CTest, JSON Schemas, dashboard security/packaging tests, sample mission and GitHub Actions CI.
 
 ## Scheduling and verification lifecycle
 
@@ -61,6 +62,14 @@ The verifier consumes a validated mission model and a decoded plan-result docume
 It independently checks satellite turnaround, target revisit intervals, per-satellite observation count, cumulative observation time and energy. It also reconciles scheduled/unplanned request sets, summary totals, solver mandatory/budget flags, fleet utilization, satellite utilization, and the plan horizon.
 
 A valid report means the result is internally consistent with the supplied mission. It does not prove the optimizer's global optimality, source data authenticity, orbital visibility, physical spacecraft feasibility, or flight readiness.
+
+## Offline operator dashboard
+
+The dashboard is an optional reporting layer over the existing offline planning engine. It does not start a web server, add a network API or change optimization behavior. The generator accepts the original mission JSON and plan result, runs the independent semantic verifier, and refuses to write a report if verification fails.
+
+CSS and JavaScript are packaged under `scope_engine/web` and embedded in the generated HTML. The mission/plan payload is base64-encoded and placed in inert script data. A restrictive Content Security Policy permits only the generated inline script and style hashes and denies network connections, remote images, objects, forms and base URLs. Dynamic labels are inserted using DOM text APIs.
+
+The UI provides keyboard-operable tabs, visible focus indicators, reduced-motion support, responsive layouts, dark/light themes, satellite/time filters and local CSV export. It does not persist preferences or transmit mission data. The generated report itself contains mission information and must be protected accordingly.
 
 ## Machine-readable result contract
 

@@ -90,3 +90,16 @@ def test_dashboard_cli_rejects_tampered_plan_without_writing(tmp_path):
     result = _run_cli("dashboard", str(mission_path), str(plan_path), "--output", str(output))
     assert result.returncode == 2 and "score_mismatch" in result.stderr
     assert not output.exists()
+
+
+
+def test_dashboard_tabs_support_keyboard_navigation_and_accessible_progress():
+    javascript = (WEB_PATH / "dashboard.js").read_text(encoding="utf-8")
+    css = (WEB_PATH / "dashboard.css").read_text(encoding="utf-8")
+    assert "ArrowRight" in javascript
+    assert "ArrowLeft" in javascript
+    assert 'event.key === "Home"' in javascript
+    assert 'event.key === "End"' in javascript
+    assert "other.tabIndex = active ? 0 : -1" in javascript
+    assert "prefers-reduced-motion: reduce" in css
+    assert "progress::-webkit-progress-value" in css

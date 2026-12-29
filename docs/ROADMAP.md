@@ -46,6 +46,7 @@ This roadmap preserves SCOPE's existing offline Python CLI and C++17 library. Pr
 
 - **R01 — independent plan verification:** implemented as `scope_engine.verification` and the `scope-plan verify` command, with adversarial regression tests and a cross-platform CI smoke test.
 - **R02 — machine-readable plan-result contract:** implemented as `schemas/plan-result.schema.json`, with Draft 2020-12 schema validation tests and a CI syntax check. Cross-field and source-mission invariants remain the responsibility of the semantic verifier.
+- **Offline operator UI:** added a verified mission dashboard with responsive visualizations, satellite timeline, schedule/request filtering, CSV export, dark/light themes and keyboard navigation.
 
 ## Delivery sequence
 

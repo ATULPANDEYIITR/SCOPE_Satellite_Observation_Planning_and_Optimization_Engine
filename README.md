@@ -1,6 +1,6 @@
 # SCOPE | Satellite Observation Planning and Optimization Engine
 
-**Version 1.2.0**
+**Version 1.3.0**
 
 SCOPE is a deterministic, bounded satellite observation scheduler. It converts supplied satellite opportunity windows and observation requests into a resource-feasible mission plan. The repository includes a Python command-line application, a C++17 scheduling library and demo, mission and plan-result JSON Schemas, a sample mission, automated tests, and a container image definition.
 
@@ -15,6 +15,7 @@ SCOPE is a deterministic, bounded satellite observation scheduler. It converts s
 - Baseline-versus-candidate plan comparison with additions, removals, changed assignments and score deltas.
 - Independent plan-result verification against the source mission, supplied opportunity windows, schedule timing, objective score, and satellite/target constraints.
 - Versioned JSON Schemas for mission inputs and Python planner result documents.
+- Interactive responsive offline dashboard with coverage and resource charts, satellite timeline, searchable request/schedule registers, CSV export, theme switching and plan assurance.
 - Python CLI and independent C++17 scheduling API.
 - Python, C++ and Docker quality checks in GitHub Actions.
 
@@ -22,11 +23,12 @@ SCOPE is a deterministic, bounded satellite observation scheduler. It converts s
 
     .
     |-- .github/workflows/ci.yml
-    |-- docs/                    Architecture, schema, operations, diagnostics, artifacts and verification guides
+    |-- docs/                    Architecture, schema, operations, diagnostics, artifacts, dashboard and verification guides
     |-- examples/mission.json
     |-- include/scope/           Public C++ API
     |-- schemas/                 Mission and plan-result JSON Schemas
-    |-- scope_engine/            Python models, diagnostics, planner, verification, exports and CLI
+    |-- scope_engine/            Python models, diagnostics, planner, verification, dashboard, exports and CLI
+    |   |-- web/                 Bundled dashboard CSS and JavaScript (offline assets)
     |-- src/                     C++17 implementation
     |-- tests/                   Python and C++ tests
     |-- CMakeLists.txt
@@ -65,6 +67,17 @@ Preflight diagnostics identify statically ineligible opportunity windows and man
 The verifier checks the saved plan independently against the source mission before downstream use. It validates mission/request mapping, opportunity-window membership, schedule duration, objective-score consistency, mandatory-task status, satellite turnaround, target revisit, and cumulative satellite resource limits. It does not re-run optimization or prove global optimality. See docs/PLAN_VERIFICATION.md.
 
 The CSV file contains scheduled observation rows. The manifest records canonical SHA-256 fingerprints for the mission and plan, solver configuration/results, engine version and generation time. See docs/ARTIFACTS.md.
+
+### Interactive mission dashboard
+
+Generate a portable HTML dashboard from a source mission and a saved plan:
+
+    scope-plan plan examples/mission.json --output output/plan.json --quiet
+    scope-plan dashboard examples/mission.json output/plan.json --output output/mission-dashboard.html
+
+Open `output/mission-dashboard.html` in a modern browser. The dashboard includes request coverage, satellite capacity and priority visualizations, a UTC satellite timeline with filtering, searchable request and schedule registers, CSV schedule export, light/dark themes and an independent assurance view. Dashboard generation runs the semantic verifier and refuses a plan that does not pass.
+
+The HTML file is self-contained: no hosted web server, remote fonts, CDN, external scripts or network calls are used. It embeds the source mission and plan data, so store and share the report using the same access controls as the original files. See [docs/DASHBOARD.md](docs/DASHBOARD.md).
 
 ### Compare scenarios
 
@@ -112,10 +125,10 @@ The image runs as a non-root user and exposes the one-shot CLI. It is not a web 
     cmake --build build --config Release --parallel
     ctest --test-dir build --output-on-failure
 
-GitHub Actions runs Python 3.10-3.13, C++17 and Docker checks. The Python suite includes independent plan-verification, CLI, and plan-result schema validation tests. The CLI does not require a database, API keys, credentials, telemetry, or network access.
+GitHub Actions runs Python 3.10-3.13, C++17 and Docker checks. The Python suite includes independent plan verification, CLI, result-schema, dashboard output, Content Security Policy and escaping tests. CI also checks that the dashboard assets ship in the wheel and that the installed wheel and Docker image can generate a dashboard. The CLI does not require a database, API keys, credentials, telemetry, or network access.
 
 ## Operational and safety boundary
 
 SCOPE is a planning aid, not flight-certified software. Validate opportunity-window source and freshness, reconcile model constraints with authoritative mission rules, and require mission-operator review before operational use. A manifest hash proves identity of the canonical input/result document, not origin authenticity or physical validity. Keep mission files and generated plans under appropriate access controls.
 
-See docs/OPERATIONS.md and SECURITY.md.
+See docs/OPERATIONS.md, docs/DASHBOARD.md and SECURITY.md.
